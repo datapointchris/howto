@@ -56,8 +56,8 @@ howto library sync|status|path|edit
 howto shell widgets|completion
 ```
 
-`find`, `choose` and `show` take `--source` to search one collection: `tool`, `card`, `func`,
-`alias`, `git`, `forgit`, `tmux` or `zsh`. Every group prints its own help when run bare.
+`find` and `choose` take `--source`, repeatable, to search only the collections it names.
+`howto find --help` lists them. Every group prints its own help when run bare.
 
 ## The library is a git checkout you can write in
 
