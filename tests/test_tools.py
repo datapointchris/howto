@@ -69,6 +69,16 @@ def test_a_missing_registry_is_empty_not_an_error(monkeypatch, tmp_path):
     assert tools.load_registry() == {}
 
 
+def test_a_registry_in_a_newer_format_is_refused_rather_than_misread(registry):
+    """The library updates on its next pull, and howto only on `howto update`."""
+    registry.write_text(f'version: "{tools.REGISTRY_FORMAT}.3"\n{REGISTRY_YAML}')
+    assert 'ripgrep' in tools.load_registry()
+
+    tools.read_registry.cache_clear()
+    registry.write_text(f'version: "{tools.REGISTRY_FORMAT + 1}.0"\n{REGISTRY_YAML}')
+    assert tools.load_registry() == {}
+
+
 def test_the_full_card_carries_every_authored_field(capsys):
     out = render(capsys, 'ripgrep', tools.load_registry()['ripgrep'])
 

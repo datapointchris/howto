@@ -38,6 +38,12 @@ from howto.render import print_json_rows
 
 REGISTRY = library_dir() / 'tools' / 'registry.yml'
 
+# The highest major version of the registry's format this build reads. The
+# library reaches a machine on its next pull, and howto only when someone runs
+# `howto update`. A registry whose `version` has a higher major means a change
+# this build would misread, so it is refused rather than read wrongly.
+REGISTRY_FORMAT = 1
+
 # Shell keywords that can lead a `usage` string without being the command.
 LEADING_KEYWORDS = {'source', '.', 'eval', 'exec'}
 
@@ -84,7 +90,39 @@ def read_registry(path: Path) -> dict:
     """
     if not path.exists():
         return {}
-    return (yaml.load(path.read_text(), Loader=SafeLoader) or {}).get('tools') or {}
+    document = yaml.load(path.read_text(), Loader=SafeLoader) or {}
+    version = document.get('version')
+    if format_major(version) is None:
+        refuse_registry(path, version)
+        return {}
+    return document.get('tools') or {}
+
+
+def format_major(version: object) -> int | None:
+    """The registry's major format version if this build reads it, else None.
+
+    A registry with no `version` is read as format 1, the first format. A
+    version that does not parse is refused, because nothing says how to read it.
+    """
+    if version is None:
+        return REGISTRY_FORMAT
+    try:
+        major = int(str(version).split('.')[0])
+    except ValueError:
+        return None
+    return major if major <= REGISTRY_FORMAT else None
+
+
+def refuse_registry(path: Path, version: object) -> None:
+    """Say the registry is a format this build does not read, and how to fix it.
+
+    The rest of howto goes on without it, as it does with no registry at all.
+    """
+    error_console.print(
+        Text(f'Skipping the tool registry at {path}: it is format {version}, and this howto reads format {REGISTRY_FORMAT}.'),
+        soft_wrap=True,
+    )
+    error_console.print(Text('  update howto with howto update', style='cyan'), soft_wrap=True)
 
 
 def invocation_head(invocation: str) -> str:
