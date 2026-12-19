@@ -25,10 +25,10 @@ rebuilt by the next pull, and losing it costs one warning that the next run
 would have printed anyway.
 """
 
+import fcntl
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Annotated
 
@@ -48,11 +48,13 @@ LIBRARY_DIR = library_dir()
 EDITABLE = ('cards', 'labs')
 
 SYNC_LOG = cache_dir() / 'library-sync.log'
-SYNC_LOCK = SYNC_LOG.with_name(SYNC_LOG.name + '.lock')
+SYNC_LOCK = cache_dir() / 'library-sync.lock'
 
-# Long enough that no real pull is mistaken for a dead one, short enough that a
-# machine killed mid-pull is syncing again the same session.
-STALE_LOCK_SECONDS = 5 * 60
+# A pull that moves fewer than this many bytes a second for this many seconds
+# gives up. Without a bound, a pull stalled on a dead route would hold the lock,
+# and nothing would sync again until it ended.
+PULL_LOW_SPEED_BYTES = 1000
+PULL_LOW_SPEED_SECONDS = 60
 
 # Commands another program drives, where "once per run" is not once per command:
 # an fzf preview pane redraws on every keystroke. Everything else is a person
@@ -120,33 +122,30 @@ def worth_a_pull(argv: list[str]) -> bool:
     return MACHINE_DRIVEN.isdisjoint(argv) and HELP_FLAGS.isdisjoint(argv)
 
 
-def claim_sync() -> bool:
-    """True if no pull is already in flight, having claimed the right to start one.
+def claim_sync() -> int | None:
+    """The descriptor of the held pull lock, or None if a pull is already in flight.
 
-    An atomic mkdir rather than a flag file anyone checks then writes: two howto
-    commands started together would both find it absent and both pull, and the
+    Without it, two howto commands started together would both pull, and the
     loser dies on git's own index.lock with a message that reads like a real
     failure of the remote.
+
+    An exclusive flock on an open descriptor, taken without waiting. The kernel
+    frees it when the last process holding the descriptor exits, however it
+    exits, so a pull killed mid-flight leaves nothing to clear. The file is never
+    removed: a process that removed it would let the next one lock a new file
+    while a pull still held the old one.
     """
+    SYNC_LOCK.parent.mkdir(parents=True, exist_ok=True)
     try:
-        SYNC_LOCK.mkdir(parents=True)
-        return True
-    except FileExistsError:
-        pass
-    try:
-        held_for = time.time() - SYNC_LOCK.stat().st_mtime
+        descriptor = os.open(SYNC_LOCK, os.O_CREAT | os.O_RDWR, 0o600)
     except OSError:
-        return False
-    if held_for < STALE_LOCK_SECONDS:
-        return False
-    # A pull killed mid-flight leaves the lock behind, and without this nothing
-    # would ever sync again on this machine.
+        return None
     try:
-        SYNC_LOCK.rmdir()
-        SYNC_LOCK.mkdir()
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        return False
-    return True
+        os.close(descriptor)
+        return None
+    return descriptor
 
 
 def report_last_sync_failure() -> None:
@@ -179,7 +178,8 @@ def autosync(argv: list[str] | None = None) -> bool:
     if not worth_a_pull(sys.argv if argv is None else argv):
         return False
     SYNC_LOG.parent.mkdir(parents=True, exist_ok=True)
-    if not claim_sync():
+    lock = claim_sync()
+    if lock is None:
         return False
     # The log is the only channel a detached child has: it keeps git's stderr on
     # failure and is emptied on success, so "non-empty" means "the last pull
@@ -188,20 +188,28 @@ def autosync(argv: list[str] | None = None) -> bool:
     # `--ff-only` is what makes this safe to point at a checkout cards are
     # authored in. It refuses rather than merging, and git declines to overwrite
     # a modified file, so an unfinished card is never the price of a sync.
-    subprocess.Popen(
-        [
-            'sh',
-            '-c',
-            'git pull --ff-only --quiet 2>"$1" && : >"$1"; rmdir "$2"',
-            'sh',
-            str(SYNC_LOG),
-            str(SYNC_LOCK),
-        ],
-        cwd=LIBRARY_DIR,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+    #
+    # The child inherits the locked descriptor, so the lock is held for exactly
+    # as long as the pull runs, after this process has exited.
+    try:
+        subprocess.Popen(
+            [
+                'sh',
+                '-c',
+                'git -c http.lowSpeedLimit="$2" -c http.lowSpeedTime="$3" pull --ff-only --quiet 2>"$1" && : >"$1"',
+                'sh',
+                str(SYNC_LOG),
+                str(PULL_LOW_SPEED_BYTES),
+                str(PULL_LOW_SPEED_SECONDS),
+            ],
+            cwd=LIBRARY_DIR,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            pass_fds=(lock,),
+        )
+    finally:
+        os.close(lock)
     return True
 
 

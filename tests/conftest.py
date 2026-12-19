@@ -39,7 +39,7 @@ def fresh_registry_parse():
 @pytest.fixture(autouse=True)
 def isolated_cache(monkeypatch, tmp_path):
     monkeypatch.setattr(library, 'SYNC_LOG', tmp_path / 'cache' / 'library-sync.log')
-    monkeypatch.setattr(library, 'SYNC_LOCK', tmp_path / 'cache' / 'library-sync.log.lock')
+    monkeypatch.setattr(library, 'SYNC_LOCK', tmp_path / 'cache' / 'library-sync.lock')
 
 
 @pytest.fixture(autouse=True)

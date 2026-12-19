@@ -25,8 +25,10 @@ belongs to whatever configures it.
 `find.cmd_show` compose a registry card, a card and a shell function on one page without `tools`
 importing `index`.
 
-**`library.autosync` starts a pull on every run and never waits.** It is detached, lock-guarded by
-an atomic `mkdir`, and fast-forward only. A failed pull leaves git's stderr in the cache's
+**`library.autosync` starts a pull on every run and never waits.** It is detached and fast-forward
+only. The pull holds an exclusive `flock` on the cache's `library-sync.lock` for as long as it
+runs, and a run that finds it held starts no pull. The lock file is never removed. A pull stalled
+below a minimum transfer rate gives up. A failed pull leaves git's stderr in the cache's
 `library-sync.log`, which the next run reports. Help screens and the fzf preview never start one.
 
 ## Content, config and cache are three different things

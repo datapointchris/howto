@@ -1,5 +1,7 @@
 """The library checkout: the first-run clone, the background pull, and the verbs over it."""
 
+import fcntl
+import os
 import subprocess
 import time
 
@@ -111,20 +113,33 @@ def test_a_card_written_upstream_arrives_without_anyone_running_sync(synced, cap
 
     assert autosync() is True
     assert settled(lambda: (checkout / 'cards' / 'later.md').exists())
-    assert settled(lambda: not library.SYNC_LOCK.exists())
+    assert settled(lock_is_free)
 
     assert autosync() is True
     assert capsys.readouterr().err == ''
 
 
-def test_a_pull_already_in_flight_is_not_started_twice_unless_its_lock_is_stale(synced, monkeypatch):
-    """Two runs at once would otherwise collide on git's index.lock. A pull
-    killed mid-flight leaves the lock behind, and must not stop syncing forever."""
-    library.SYNC_LOCK.mkdir(parents=True)
+def lock_is_free():
+    descriptor = os.open(library.SYNC_LOCK, os.O_RDWR)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(descriptor)
+
+
+def test_a_pull_already_in_flight_is_not_started_twice(synced):
+    """Two runs at once would otherwise collide on git's index.lock. The lock
+    is the kernel's, so a holder that exits, however it exits, frees it."""
+    library.SYNC_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    holder = os.open(library.SYNC_LOCK, os.O_CREAT | os.O_RDWR)
+    fcntl.flock(holder, fcntl.LOCK_EX)
 
     assert autosync() is False
 
-    monkeypatch.setattr(library, 'STALE_LOCK_SECONDS', 0)
+    os.close(holder)
     assert autosync() is True
 
 
