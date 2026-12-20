@@ -19,6 +19,9 @@ jobs:
   # Without this, release publishes whatever is on main, tested or not.
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      actions: write
+      contents: read
 
   # The cards and Labs ship separately in the library repo, which is why
   # authoring one needs no release here.
