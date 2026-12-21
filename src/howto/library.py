@@ -28,7 +28,6 @@ would have printed anyway.
 import fcntl
 import os
 import subprocess
-import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -56,11 +55,6 @@ SYNC_LOCK = cache_dir() / 'library-sync.lock'
 # and nothing would sync again until it ended.
 PULL_LOW_SPEED_BYTES = 1000
 PULL_LOW_SPEED_SECONDS = 60
-
-# Commands another program drives, where "once per run" is not once per command:
-# an fzf preview pane redraws on every keystroke. Everything else is a person
-# typing, which is exactly when a pull is free.
-MACHINE_DRIVEN = frozenset({'__preview', '__render'})
 
 # Asking what a command does is not asking howto to do anything. A help screen
 # reads no cards, so a pull started for one is work nobody asked for.
@@ -131,13 +125,15 @@ def pull_argv() -> list[str]:
     ]
 
 
-def worth_a_pull(argv: list[str]) -> bool:
+def worth_a_pull(argv: list[str], machine_driven: frozenset[str]) -> bool:
     """Whether this invocation is one where fetching the library earns its cost.
 
-    Two ways it does not: another program is driving, so "once per run" is not
-    once per command; or the line asks for help, which reads no cards at all.
+    Two ways it does not. Another program is driving one of the
+    `machine_driven` commands, where "once per run" is not once per command: an
+    fzf preview pane redraws on every keystroke. Or the line asks for help,
+    which reads no cards at all.
     """
-    return MACHINE_DRIVEN.isdisjoint(argv) and HELP_FLAGS.isdisjoint(argv)
+    return machine_driven.isdisjoint(argv) and HELP_FLAGS.isdisjoint(argv)
 
 
 def claim_sync(wait: bool = False) -> int | None:
@@ -194,18 +190,17 @@ def report_last_sync_failure() -> None:
     error_console.print(Text('  retry with howto library sync', style='cyan'), soft_wrap=True)
 
 
-def autosync(argv: list[str] | None = None) -> bool:
+def autosync() -> bool:
     """Pull the library on every run, in the background. True if a pull started.
 
     Detached and never waited on: the cards are current by the time you read one
     without anything having waited for the network, and a pull against a dead
-    route costs the command nothing.
+    route costs the command nothing. The root callback calls it only where
+    `worth_a_pull` says a pull earns its cost.
     """
     if not is_checkout(LIBRARY_DIR):
         return False
     report_last_sync_failure()
-    if not worth_a_pull(sys.argv if argv is None else argv):
-        return False
     lock = claim_sync()
     if lock is None:
         return False

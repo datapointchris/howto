@@ -6,7 +6,9 @@ import subprocess
 import time
 
 import pytest
+import typer
 
+from howto import cli
 from howto import library
 
 # Bound at import, before conftest swaps the module attributes for no-ops.
@@ -143,18 +145,20 @@ def test_a_pull_already_in_flight_is_not_started_twice(synced):
     assert autosync() is True
 
 
-def test_a_preview_or_a_help_screen_does_not_pull(synced):
+def test_a_preview_or_a_help_screen_does_not_pull():
     """A preview redraws on every keystroke. Typer runs the root callback before
-    answering any --help, so without this every help screen starts a pull."""
+    answering any --help, so without this every help screen starts a pull. The
+    preview commands are the ones the command tree registers hidden."""
+    machine_driven = cli.hidden_commands(typer.main.get_command(cli.app))
     for argv in (
         ['howto', '__preview', 'card', 'a-card'],
         ['howto', 'labs', '__render', 'a-lab'],
         ['howto', '--help'],
         ['howto', 'cards', 'show', '-h'],
     ):
-        assert autosync(argv=argv) is False, argv
+        assert library.worth_a_pull(argv, machine_driven) is False, argv
 
-    assert autosync(argv=['howto', 'find']) is True
+    assert library.worth_a_pull(['howto', 'find'], machine_driven) is True
 
 
 def test_an_unfinished_card_is_not_the_price_of_a_background_sync(synced):

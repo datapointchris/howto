@@ -23,6 +23,7 @@ from howto import tools
 from howto.render import set_no_input
 
 if TYPE_CHECKING:
+    import click
     import pyselfupdate
 
 TAGLINE = 'How do I do this: reference cards, Labs, a tool registry, and your shell, searched as one.'
@@ -150,6 +151,22 @@ app.add_typer(library.app, name='library')
 app.add_typer(shell.app, name='shell')
 
 
+def hidden_commands(command: 'click.Command') -> frozenset[str]:
+    """The name of every command registered hidden, at any depth of the tree.
+
+    A hidden command is one another program drives, such as the fzf preview,
+    rather than one a person types.
+    """
+    if not isinstance(command, TyperGroup):
+        return frozenset()
+    names: set[str] = set()
+    for name, child in command.commands.items():
+        if child.hidden:
+            names.add(name)
+        names |= hidden_commands(child)
+    return frozenset(names)
+
+
 def version_callback(asked: bool) -> None:
     """`howto --version`, in the one line every CLI here answers it with."""
     if not asked:
@@ -185,7 +202,7 @@ def root(
     # one. Typer runs this callback before answering a subcommand's --help. The
     # update notice is skipped on the same runs: nobody reads a line on stderr
     # from a help screen or from the preview fzf runs on every keystroke.
-    if not library.worth_a_pull(sys.argv):
+    if not library.worth_a_pull(sys.argv, hidden_commands(ctx.find_root().command)):
         return
     library.ensure_cloned()
     if ctx.invoked_subcommand != 'library':
