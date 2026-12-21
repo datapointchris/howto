@@ -193,7 +193,7 @@ def test_an_unknown_category_is_a_usage_error_naming_the_ones_that_exist():
 
 
 def test_an_unknown_category_is_caught_before_json_is_emitted():
-    """`--category nope --json` printed `[]` and exited 0 — the category read as empty."""
+    """An empty `[]` with exit 0 would read as an empty category, not a wrong one."""
     result = runner.invoke(app, ['tools', 'list', '--category', 'nope', '--json'])
 
     assert result.exit_code == 2
@@ -203,8 +203,8 @@ def test_an_unknown_category_is_caught_before_json_is_emitted():
 def test_uncategorized_selects_the_same_rows_on_both_paths(monkeypatch, tmp_path):
     """A row authoring no category is grouped under `uncategorized`, so `--category` must reach it.
 
-    The JSON filter read the raw key, where the human path reads the bucket, so
-    the name the listing prints was the one name the JSON path could not select.
+    Both paths filter on the bucket rather than the raw key, so the name the
+    listing prints is a name the JSON path can select.
     """
     path = tmp_path / 'registry.yml'
     path.write_text('tools:\n  homeless:\n    description: No category authored\n')

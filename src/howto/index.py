@@ -336,8 +336,8 @@ def readable_key(key: str) -> str:
 
     Not cosmetic. `^` is fzf's prefix-anchor operator, so a row displaying `^H`
     is a row nobody can find by typing its key: the query anchors to the start of
-    the line and matches nothing. Every control binding was unsearchable by name
-    until this translation went in, which the recall harness is what caught.
+    the line and matches nothing. Spelled out, every control binding can be
+    found by typing the key's name.
     """
     parts = []
     position = 0

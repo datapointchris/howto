@@ -192,9 +192,9 @@ def test_an_alias_carries_what_it_expands_to():
 )
 def test_an_alias_expands_to_one_shell_word(expansion, expected):
     """The right-hand side is one word, so a trailing comment is not part of it
-    and a quote inside it is. Stripping quote characters off both ends kept the
-    comment and ate the closing quote of a nested string, which left the card
-    printing a command that no longer runs."""
+    and a quote inside it is. Stripping quote characters off both ends would keep
+    the comment and eat the closing quote of a nested string, so the card would
+    print a command that does not run."""
     assert index.alias_expansion(expansion) == expected
 
 

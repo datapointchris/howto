@@ -341,9 +341,9 @@ def category_names(registry: dict) -> list[str]:
 def check_category(category: str | None, registry: dict) -> None:
     """Reject an unknown `--category` as a usage error, before anything renders.
 
-    Ahead of the `--json` branch on purpose: a machine caller filtering on a
-    category that does not exist was being handed `[]` and exit 0, which reads
-    as "the category is empty" rather than "you named the wrong one".
+    Checked before the `--json` branch, so a machine caller that names a
+    category that does not exist gets a usage error. An empty `[]` with exit 0
+    would read as "the category is empty" rather than "you named the wrong one".
 
     Silent on an empty registry, so a machine that has not synced content yet
     gets the `howto library sync` explanation rather than a usage error about a
