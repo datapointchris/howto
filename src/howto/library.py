@@ -177,17 +177,17 @@ def last_sync_failure() -> str:
     return last.splitlines()[0] if last else ''
 
 
-def report_last_sync_failure() -> None:
-    """Say that the last background pull failed, since nothing else can.
+def report_last_sync_failure() -> str:
+    """Say that the last background pull failed, since nothing else can. The failure reported, or ''.
 
     A detached pull has nowhere to print. Cards that quietly stopped updating
     read as cards that stopped changing, and the reader concludes there is
     nothing new.
     """
-    if not (last := last_sync_failure()):
-        return
-    error_console.print(Text(f'The library last failed to sync: {last}'), soft_wrap=True)
-    error_console.print(Text('  retry with howto library sync', style='cyan'), soft_wrap=True)
+    if last := last_sync_failure():
+        error_console.print(Text(f'The library last failed to sync: {last}'), soft_wrap=True)
+        error_console.print(Text('  retry with howto library sync', style='cyan'), soft_wrap=True)
+    return last
 
 
 def autosync() -> bool:

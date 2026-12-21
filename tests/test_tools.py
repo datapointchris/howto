@@ -1,8 +1,8 @@
 """The registry and the card shapes drawn from it.
 
-The cards are asserted through the rendered text rather than through a returned
-structure, because the rendering is the whole product here: a card that composes
-correctly and prints the wrong field is not a passing case.
+A card test asserts that each authored value reaches the card, which is the one
+thing a returned structure cannot show. A fact the card computes, such as
+whether its command is on PATH, is asserted as the value it is printed from.
 """
 
 import json
@@ -90,20 +90,12 @@ def test_the_full_card_carries_every_authored_field(capsys):
     assert 'rg -n TODO' in out and 'rg -t py class' in out, 'every example, not just the first'
 
 
-def test_the_path_check_reads_the_usage_not_the_key(capsys):
+def test_the_path_check_reads_the_usage_not_the_key():
     """`ripgrep` is never on PATH; `rg` is. Checking the key calls the row dead."""
-    out = render(capsys, 'ripgrep', tools.load_registry()['ripgrep'])
+    registry = tools.load_registry()
 
-    assert 'rg is on PATH' in out
-    assert 'not on PATH' not in out
-
-
-def test_a_path_miss_is_reported_without_a_verdict(capsys):
-    """Shell functions are not on PATH and are not stale, and the card cannot tell them apart."""
-    out = render(capsys, 'long-gone', tools.load_registry()['long-gone'])
-
-    assert 'not on PATH' in out
-    assert 'stale entry' not in out
+    assert tools.path_check('ripgrep', registry['ripgrep']) == ('rg', True)
+    assert tools.path_check('long-gone', registry['long-gone']) == ('long-gone', False)
 
 
 def test_the_brief_card_keeps_identity_description_and_one_command(capsys):

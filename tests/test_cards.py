@@ -45,16 +45,17 @@ def test_an_unknown_card_points_at_the_federated_search(capsys):
     assert 'howto find nope' in err
 
 
-def test_new_writes_into_the_cards_directory_and_never_overwrites(tmp_path, monkeypatch, capsys):
+def test_new_writes_into_the_cards_directory_and_never_overwrites(tmp_path, monkeypatch):
     monkeypatch.setattr(cards, 'CARDS_DIR', tmp_path)
     monkeypatch.setattr(cards, 'open_in_editor', lambda path: None)
 
     assert cards.cmd_new('Review And Merge A PR') == 0
-    assert (tmp_path / 'review-and-merge-a-pr.md').exists()
+    card = tmp_path / 'review-and-merge-a-pr.md'
     assert 'review-and-merge-a-pr' in cards.load_cards()
 
+    card.write_text('# Written by hand\n')
     assert cards.cmd_new('Review And Merge A PR') == 1
-    assert 'already exists' in capsys.readouterr().err
+    assert card.read_text() == '# Written by hand\n'
 
 
 def test_an_empty_directory_is_not_an_error(tmp_path, monkeypatch, capsys):

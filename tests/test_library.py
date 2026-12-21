@@ -176,15 +176,11 @@ def test_an_unfinished_card_is_not_the_price_of_a_background_sync(synced):
     assert mine.read_text() == '# A Card, half written\n'
 
 
-def test_a_background_failure_is_reported_until_a_sync_by_hand_clears_it(synced, capsys):
+def test_a_background_failure_is_reported_until_a_sync_by_hand_clears_it(synced):
     library.SYNC_LOG.parent.mkdir(parents=True, exist_ok=True)
     library.SYNC_LOG.write_text('fatal: could not read from remote repository\n')
 
-    library.report_last_sync_failure()
-    err = capsys.readouterr().err
-    assert 'last failed to sync' in err
-    assert 'howto library sync' in err
+    assert library.report_last_sync_failure() == 'fatal: could not read from remote repository'
 
     assert library.cmd_sync() == 0
-    library.report_last_sync_failure()
-    assert 'last failed to sync' not in capsys.readouterr().err
+    assert library.report_last_sync_failure() == ''

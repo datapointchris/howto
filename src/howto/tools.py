@@ -248,18 +248,28 @@ def render_tool(name: str, meta: dict, brief: bool = False, heading: bool = True
     if docs_url := meta.get('docs_url'):
         field('Docs', docs_url)
 
-    # The `usage` string, not the registry key: a key is a package name as often
-    # as a command, so checking it reports `ripgrep` and `git-delta` as missing
-    # while `rg` and `delta` sit on PATH.
-    #
     # A miss is stated without a verdict attached. Shell functions and aliases
     # are never on PATH and are perfectly runnable, so a card calling every miss
     # a stale entry would be wrong most of the times it spoke.
-    head = invocation_head(usage)
-    if head and shutil.which(head):
-        console.print(Text.from_markup('[green]✓[/] ') + Text(f'{head} is on PATH'))
+    command, on_path = path_check(name, meta)
+    if on_path:
+        console.print(Text.from_markup('[green]✓[/] ') + Text(f'{command} is on PATH'))
     else:
-        console.print(Text.from_markup('[yellow]⚠[/] ') + Text(f'{head or name} is not on PATH — functions and aliases never are'))
+        console.print(Text.from_markup('[yellow]⚠[/] ') + Text(f'{command} is not on PATH — functions and aliases never are'))
+
+
+def path_check(name: str, meta: dict) -> tuple[str, bool]:
+    """The command a registry row runs, and whether it is on PATH.
+
+    Read from the `usage` string, not the registry key: a key is a package name
+    as often as a command, so checking it reports `ripgrep` and `git-delta` as
+    missing while `rg` and `delta` sit on PATH. A row with no usage is checked
+    by its key.
+    """
+    head = invocation_head(((meta or {}).get('usage') or name).strip())
+    if head and shutil.which(head):
+        return head, True
+    return head or name, False
 
 
 def render_function(name: str, description: str, body: str = '') -> None:
