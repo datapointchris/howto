@@ -5,11 +5,11 @@ parse breaks at shell startup on every machine at once, rather than where it was
 written.
 """
 
-import re
 import shutil
 import subprocess
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from howto import shell
@@ -19,32 +19,20 @@ runner = CliRunner()
 needs_zsh = pytest.mark.skipif(not shutil.which('zsh'), reason='zsh is not installed')
 
 
+def completion() -> str:
+    return shell.zsh_completion(typer.main.get_command(cli_app))
+
+
 @needs_zsh
-@pytest.mark.parametrize('generate', [shell.zsh_completion, shell.zsh_widgets])
+@pytest.mark.parametrize('generate', [completion, shell.zsh_widgets])
 def test_the_generated_zsh_parses(generate):
     result = subprocess.run(['zsh', '-n'], input=generate(), text=True, capture_output=True, check=False)
     assert result.returncode == 0, result.stderr
 
 
-def test_the_completion_offers_no_command_the_cli_does_not_have():
-    """A hand-written list drifts from the command tree unless something joins them."""
-    script = shell.zsh_completion()
-    offered = set(re.findall(r"^\s+'([a-z-]+):", script, re.M))
-    registered = {command.name for command in cli_app.registered_commands}
-    registered |= {group.name for group in cli_app.registered_groups}
-    assert offered <= registered, f'completion offers {sorted(offered - registered)}'
-
-    groups = {group.name: group.typer_instance for group in cli_app.registered_groups if group.typer_instance}
-    for name, row in re.findall(r'^\s+(\w+)\) sub=\((.*)\) ;;$', script, re.M):
-        verbs = set(re.findall(r"'([a-z-]+):", row))
-        typer_app = groups[name]
-        known = {command.name for command in typer_app.registered_commands} | {g.name for g in typer_app.registered_groups}
-        assert verbs <= known, f'{name} completion offers {sorted(verbs - known)}'
-
-
 def test_completion_never_calls_howto_on_tab():
     """A Tab must not wait on a Python start; ids are globbed from the library."""
-    script = shell.zsh_completion()
+    script = completion()
     assert '$(howto' not in script
     assert '(*.md' in script or '/*.md' in script
 

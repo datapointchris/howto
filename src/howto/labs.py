@@ -33,6 +33,7 @@ from howto.render import can_prompt
 from howto.render import console
 from howto.render import error_console
 from howto.render import print_json_rows
+from howto.shell import LAB_ID
 
 LABS_DIR = library_dir() / 'labs'
 
@@ -304,7 +305,7 @@ def list_command(
 
 
 @app.command('show')
-def show_command(lab_id: Annotated[str, typer.Argument(help='The Lab to open.')]) -> None:
+def show_command(lab_id: Annotated[str, typer.Argument(help='The Lab to open.', metavar=LAB_ID)]) -> None:
     """Open a Lab to read while you work in another pane.
 
     Examples:
@@ -359,7 +360,7 @@ def new_command(name: Annotated[list[str], typer.Argument(help='The new Lab name
 
 
 @app.command('edit')
-def edit_command(lab_id: Annotated[str, typer.Argument(help='The Lab to edit.')]) -> None:
+def edit_command(lab_id: Annotated[str, typer.Argument(help='The Lab to edit.', metavar=LAB_ID)]) -> None:
     """Edit an existing Lab in $EDITOR.
 
     Examples:

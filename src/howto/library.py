@@ -41,6 +41,7 @@ from howto.paths import library_dir
 from howto.paths import library_source
 from howto.render import console
 from howto.render import error_console
+from howto.shell import CARD_OR_LAB_ID
 
 LIBRARY_DIR = library_dir()
 
@@ -344,7 +345,7 @@ def path_command() -> None:
 
 @app.command('edit')
 def edit_command(
-    what: Annotated[str, typer.Argument(help='A card or Lab id.')],
+    what: Annotated[str, typer.Argument(help='A card or Lab id.', metavar=CARD_OR_LAB_ID)],
 ) -> None:
     """Open a card or Lab in $EDITOR, wherever it lives.
 

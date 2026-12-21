@@ -28,6 +28,7 @@ from howto.paths import library_dir
 from howto.render import console
 from howto.render import error_console
 from howto.render import print_json_rows
+from howto.shell import CARD_ID
 
 CARDS_DIR = library_dir() / 'cards'
 
@@ -170,7 +171,7 @@ def list_command(
 
 
 @app.command('show')
-def show_command(card_id: Annotated[str, typer.Argument(help='The card to render.')]) -> None:
+def show_command(card_id: Annotated[str, typer.Argument(help='The card to render.', metavar=CARD_ID)]) -> None:
     """Render one card.
 
     Examples:
