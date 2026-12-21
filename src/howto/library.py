@@ -108,10 +108,27 @@ def ensure_cloned() -> bool:
     return True
 
 
-def record_sync() -> None:
-    """Mark the library as synced now, with no failure outstanding."""
-    SYNC_LOG.parent.mkdir(parents=True, exist_ok=True)
-    SYNC_LOG.write_text('')
+def pull_argv() -> list[str]:
+    """The one pull of the library, for the background pull and `sync` alike.
+
+    `--ff-only` is what makes this safe to point at a checkout cards are
+    authored in. It refuses rather than merging, and git declines to overwrite a
+    modified file, so an unfinished card is never the price of a sync.
+
+    The sync log keeps git's stderr on failure and is emptied on success, so
+    "non-empty" means "the last pull failed". It is the only channel a detached
+    pull has, and `sync` writes it the same way, so a pull by hand clears a
+    failure the person just fixed.
+    """
+    return [
+        'sh',
+        '-c',
+        'git -c http.lowSpeedLimit="$2" -c http.lowSpeedTime="$3" pull --ff-only 2>"$1" && : >"$1"',
+        'sh',
+        str(SYNC_LOG),
+        str(PULL_LOW_SPEED_BYTES),
+        str(PULL_LOW_SPEED_SECONDS),
+    ]
 
 
 def worth_a_pull(argv: list[str]) -> bool:
@@ -123,18 +140,20 @@ def worth_a_pull(argv: list[str]) -> bool:
     return MACHINE_DRIVEN.isdisjoint(argv) and HELP_FLAGS.isdisjoint(argv)
 
 
-def claim_sync() -> int | None:
-    """The descriptor of the held pull lock, or None if a pull is already in flight.
+def claim_sync(wait: bool = False) -> int | None:
+    """The descriptor of the held pull lock, or None if it could not be taken.
 
-    Without it, two howto commands started together would both pull, and the
-    loser dies on git's own index.lock with a message that reads like a real
-    failure of the remote.
+    Without it, two pulls started together would collide, and the loser dies on
+    git's own index.lock with a message that reads like a real failure of the
+    remote.
 
-    An exclusive flock on an open descriptor, taken without waiting. The kernel
-    frees it when the last process holding the descriptor exits, however it
-    exits, so a pull killed mid-flight leaves nothing to clear. The file is never
-    removed: a process that removed it would let the next one lock a new file
-    while a pull still held the old one.
+    An exclusive flock on an open descriptor. The background pull takes it
+    without waiting and skips its pull when another holds it. `sync` waits,
+    because a person asked for this pull. The kernel frees the lock when the last
+    process holding the descriptor exits, however it exits, so a pull killed
+    mid-flight leaves nothing to clear. The file is never removed: a process that
+    removed it would let the next one lock a new file while a pull still held the
+    old one.
     """
     SYNC_LOCK.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -144,9 +163,22 @@ def claim_sync() -> int | None:
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        os.close(descriptor)
-        return None
+        if not wait:
+            os.close(descriptor)
+            return None
+        if error_console.is_terminal:
+            error_console.print('Waiting for the background pull of the library to finish…')
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
     return descriptor
+
+
+def last_sync_failure() -> str:
+    """The first line of git's error from the last pull, or '' when it succeeded."""
+    try:
+        last = SYNC_LOG.read_text().strip()
+    except OSError:
+        return ''
+    return last.splitlines()[0] if last else ''
 
 
 def report_last_sync_failure() -> None:
@@ -156,13 +188,9 @@ def report_last_sync_failure() -> None:
     read as cards that stopped changing, and the reader concludes there is
     nothing new.
     """
-    try:
-        last = SYNC_LOG.read_text().strip()
-    except OSError:
+    if not (last := last_sync_failure()):
         return
-    if not last:
-        return
-    error_console.print(Text(f'The library last failed to sync: {last.splitlines()[0]}'), soft_wrap=True)
+    error_console.print(Text(f'The library last failed to sync: {last}'), soft_wrap=True)
     error_console.print(Text('  retry with howto library sync', style='cyan'), soft_wrap=True)
 
 
@@ -178,34 +206,13 @@ def autosync(argv: list[str] | None = None) -> bool:
     report_last_sync_failure()
     if not worth_a_pull(sys.argv if argv is None else argv):
         return False
-    SYNC_LOG.parent.mkdir(parents=True, exist_ok=True)
     lock = claim_sync()
     if lock is None:
         return False
-    # The log is the only channel a detached child has: it keeps git's stderr on
-    # failure and is emptied on success, so "non-empty" means "the last pull
-    # failed" without this having to wait around for an exit status.
-    #
-    # `--ff-only` is what makes this safe to point at a checkout cards are
-    # authored in. It refuses rather than merging, and git declines to overwrite
-    # a modified file, so an unfinished card is never the price of a sync.
-    #
     # The child inherits the locked descriptor, so the lock is held for exactly
     # as long as the pull runs, after this process has exited.
     try:
-        return processes.detach(
-            [
-                'sh',
-                '-c',
-                'git -c http.lowSpeedLimit="$2" -c http.lowSpeedTime="$3" pull --ff-only --quiet 2>"$1" && : >"$1"',
-                'sh',
-                str(SYNC_LOG),
-                str(PULL_LOW_SPEED_BYTES),
-                str(PULL_LOW_SPEED_SECONDS),
-            ],
-            cwd=LIBRARY_DIR,
-            pass_fds=(lock,),
-        )
+        return processes.detach(pull_argv(), cwd=LIBRARY_DIR, pass_fds=(lock,))
     finally:
         os.close(lock)
 
@@ -226,17 +233,21 @@ def explain_missing() -> int:
 
 
 def cmd_sync() -> int:
-    """Fast-forward the library checkout."""
+    """Fast-forward the library checkout, under the same lock as the background pull."""
     if not is_checkout(LIBRARY_DIR):
         return explain_missing()
-    result = git('pull', '--ff-only', cwd=LIBRARY_DIR)
-    if result.returncode != 0:
-        error_console.print(Text(f'git pull failed in {LIBRARY_DIR}:'))
-        error_console.print(Text(f'  {(result.stderr or result.stdout).strip().splitlines()[0]}'))
+    lock = claim_sync(wait=True)
+    if lock is None:
+        error_console.print(Text(f'Cannot open the pull lock at {SYNC_LOCK}.'), soft_wrap=True)
         return 1
-    # Doing it by hand clears a past failure that would otherwise keep being
-    # reported at a problem the person just fixed.
-    record_sync()
+    try:
+        result = processes.run(pull_argv(), cwd=LIBRARY_DIR, capture=True)
+    finally:
+        os.close(lock)
+    if result.returncode != 0:
+        error_console.print(Text(f'git pull failed in {LIBRARY_DIR}:'), soft_wrap=True)
+        error_console.print(Text(f'  {last_sync_failure() or result.stderr.strip() or f"exited {result.returncode}"}'), soft_wrap=True)
+        return 1
     console.print(Text.from_markup('[green]✓[/] ') + Text(result.stdout.strip() or 'Already up to date.'))
     return 0
 

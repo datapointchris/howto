@@ -30,6 +30,8 @@ only. The pull holds an exclusive `flock` on the cache's `library-sync.lock` for
 runs, and a run that finds it held starts no pull. The lock file is never removed. A pull stalled
 below a minimum transfer rate gives up. A failed pull leaves git's stderr in the cache's
 `library-sync.log`, which the next run reports. Help screens and the fzf preview never start one.
+`howto library sync` runs the same `library.pull_argv` in the foreground. It waits for the lock
+rather than skipping, and it writes the same log.
 
 ## Content, config and cache are three different things
 
