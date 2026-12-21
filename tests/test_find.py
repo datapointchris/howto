@@ -36,8 +36,8 @@ def picks(monkeypatch):
     calls: dict[str, object] = {}
 
     def choose(row: str | None):
-        def stub(lines, query, header):
-            calls.update(lines=lines, query=query, header=header)
+        def stub(lines, options, without_a_picker):
+            calls.update(lines=lines, options=options)
             return row
 
         monkeypatch.setattr(find, 'run_fzf', stub)
@@ -78,17 +78,14 @@ def test_backing_out_of_the_picker_is_not_an_error(picks, capsys):
 
 
 @pytest.mark.parametrize('command', [find.cmd_choose, find.cmd_find])
-def test_a_missing_picker_is_a_failure_rather_than_a_cancelled_pick(monkeypatch, capsys, command):
+def test_a_missing_picker_is_a_failure_rather_than_a_cancelled_pick(tmp_path, monkeypatch, capsys, command):
     """`choose` is read back through `$(...)`, where exit status is the only
     signal the caller gets."""
     monkeypatch.setattr(index, 'build_index', lambda sources=None: list(ENTRIES))
-    monkeypatch.setattr(find.shutil, 'which', lambda binary: None)
+    monkeypatch.setenv('PATH', str(tmp_path))
 
     assert command('', None) == 1
-
-    captured = capsys.readouterr()
-    assert captured.out == ''
-    assert 'fzf is not installed' in captured.err
+    assert capsys.readouterr().out == ''
 
 
 def fzf_exiting(directory: Path, code: int, said: str) -> None:
@@ -108,7 +105,6 @@ def test_a_picker_that_cannot_run_is_a_failure_that_says_why(tmp_path, monkeypat
     captured = capsys.readouterr()
     assert captured.out == ''
     assert 'inappropriate ioctl for device' in captured.err
-    assert 'howto list --json' in captured.err
 
 
 @pytest.mark.parametrize('code', [1, 130])

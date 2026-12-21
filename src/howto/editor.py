@@ -6,8 +6,9 @@ treated as unset because there is no program named by it to run.
 """
 
 import os
-import subprocess
 from pathlib import Path
+
+from howto import processes
 
 DEFAULT_EDITOR = 'nvim'
 
@@ -17,4 +18,4 @@ def editor_command() -> str:
 
 
 def open_in_editor(path: Path) -> None:
-    subprocess.run([editor_command(), str(path)], check=False)
+    processes.run([editor_command(), str(path)])

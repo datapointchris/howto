@@ -204,13 +204,13 @@ def test_the_interactive_read_cannot_take_the_terminal(monkeypatch):
     Under an fzf preview that leaves the foreground group pointing at a dead
     subprocess, and the picker is suspended by SIGTTIN on the next keystroke."""
     calls = {}
-    monkeypatch.setattr(index.subprocess, 'run', lambda command, **kwargs: calls.update(kwargs) or Completed())
+    monkeypatch.setattr(index.processes, 'run', lambda command, **kwargs: calls.update(kwargs) or Completed())
     REAL_ZSH_BINDKEYS.cache_clear()
 
     REAL_ZSH_BINDKEYS(interactive=True)
     REAL_ZSH_BINDKEYS.cache_clear()
 
-    assert calls['start_new_session'] is True
+    assert calls['away_from_terminal'] is True
 
 
 class Completed:

@@ -35,6 +35,7 @@ from typing import Annotated
 import typer
 from rich.text import Text
 
+from howto import processes
 from howto.editor import open_in_editor
 from howto.paths import cache_dir
 from howto.paths import library_dir
@@ -70,8 +71,8 @@ HELP_FLAGS = frozenset({'--help', '-h'})
 LIBRARY_REMOTE = os.environ.get('HOWTO_LIBRARY_REMOTE') or 'https://github.com/datapointchris/terminal-library.git'
 
 
-def git(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(['git', *args], cwd=cwd, capture_output=True, text=True, check=False)
+def git(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    return processes.run(['git', *args], cwd=cwd, capture=True)
 
 
 def is_checkout(path: Path) -> bool:
@@ -192,7 +193,7 @@ def autosync(argv: list[str] | None = None) -> bool:
     # The child inherits the locked descriptor, so the lock is held for exactly
     # as long as the pull runs, after this process has exited.
     try:
-        subprocess.Popen(
+        return processes.detach(
             [
                 'sh',
                 '-c',
@@ -203,14 +204,10 @@ def autosync(argv: list[str] | None = None) -> bool:
                 str(PULL_LOW_SPEED_SECONDS),
             ],
             cwd=LIBRARY_DIR,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
             pass_fds=(lock,),
         )
     finally:
         os.close(lock)
-    return True
 
 
 def explain_missing() -> int:

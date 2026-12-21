@@ -20,10 +20,10 @@ import functools
 import os
 import re
 import shlex
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from howto import processes
 from howto.markdown import first_heading
 from howto.markdown import split_frontmatter
 from howto.paths import library_dir
@@ -213,10 +213,7 @@ def index_aliases() -> list[Entry]:
 
 def index_git_aliases() -> list[Entry]:
     """Asked of git itself, so every config file in the chain resolves."""
-    try:
-        result = subprocess.run(['git', 'config', '--get-regexp', r'^alias\.'], capture_output=True, text=True, check=False)
-    except FileNotFoundError:
-        return []
+    result = processes.run(['git', 'config', '--get-regexp', r'^alias\.'], capture=True)
     entries = []
     for line in result.stdout.splitlines():
         key, _, expansion = line.partition(' ')
@@ -370,7 +367,7 @@ def zsh_bindkeys(interactive: bool) -> str:
     expensive thing in the index — it sources the whole zshrc. Safe only because
     howto is a short-lived process.
 
-    `start_new_session` is what keeps the interactive read from taking the
+    `away_from_terminal` is what keeps the interactive read from taking the
     terminal. An interactive zsh claims the controlling terminal with
     `tcsetpgrp`, and it wins, because a shell ignores the SIGTTOU that would
     otherwise stop a background process from doing it. Run where the caller is
@@ -380,19 +377,7 @@ def zsh_bindkeys(interactive: bool) -> str:
     there is nothing for zsh to take. The dump is identical either way.
     """
     flags = ['-i', '-c'] if interactive else ['-f', '-c']
-    try:
-        result = subprocess.run(
-            ['zsh', *flags, ZSH_DUMP],
-            capture_output=True,
-            text=True,
-            check=False,
-            stdin=subprocess.DEVNULL,
-            timeout=10,
-            start_new_session=True,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        return ''
-    return result.stdout
+    return processes.run(['zsh', *flags, ZSH_DUMP], capture=True, timeout=10, away_from_terminal=True).stdout
 
 
 def parse_bindkeys(text: str) -> dict[tuple[str, str], str]:

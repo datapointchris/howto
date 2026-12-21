@@ -49,6 +49,15 @@ every tool built on it writes.
 themselves. `howto.tools` renders registry entries and the shell collections, and `howto.cards`
 renders a card. A second renderer for the same shape is a second thing to keep in step.
 
+## Every program howto starts goes through `howto.processes`
+
+howto runs fzf, bat, tldr, git, zsh and `$EDITOR`. `processes.run` starts each one and waits.
+`processes.detach` starts the background pull and never waits. A program that is not installed
+answers with exit 127 and one that runs past its timeout with 124, so no caller catches its own
+exceptions. Both pickers, `find`/`choose` and `labs choose`, go through `find.run_fzf`, which
+handles a missing fzf and fzf's exit 2 for both. There are no sanctioned exceptions: a new
+`subprocess` call outside `processes.py` is a bypass.
+
 ## Generated config — never hand-edit
 
 `.pre-commit-config.yaml`, `.github/workflows/validate.yml`, `.editorconfig`, `.markdownlint.yaml`

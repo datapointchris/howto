@@ -7,10 +7,11 @@ which is not a difference worth two implementations.
 Nothing here knows about either collection. A caller supplies the path.
 """
 
-import subprocess
 from pathlib import Path
 
 import yaml
+
+from howto import processes
 
 # libyaml's loader where PyYAML was built with it, as its wheels are. It parses
 # several times faster than the pure-Python one, and every card's frontmatter
@@ -69,9 +70,7 @@ def render_body(path: Path, *, for_preview: bool = False) -> None:
     args = ['bat', '--style=plain', '--language=markdown', '--color=always']
     if for_preview:
         args.append('--paging=never')
-    try:
-        subprocess.run(args, input=body, text=True, check=False)
-    except FileNotFoundError:
+    if processes.run(args, input=body).returncode == processes.NOT_INSTALLED:
         # bat absent: fall back to raw text so the card is still readable. Plain
         # print, because a card is markdown full of brackets and backticks that
         # a rich Console would read as markup and rewrap.

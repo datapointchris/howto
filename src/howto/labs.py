@@ -16,12 +16,12 @@ links one into the other.
 """
 
 import random
-import subprocess
 from typing import Annotated
 
 import typer
 from rich.text import Text
 
+from howto import find
 from howto import tools
 from howto.editor import open_in_editor
 from howto.markdown import first_heading
@@ -39,6 +39,10 @@ LABS_DIR = library_dir() / 'labs'
 # A flashcard session stays short — the research says a few minutes / <=5 new/day
 # beats long cramming — so a session samples at most this many cards.
 FLASH_SESSION = 10
+
+# A row is `<id> TAB <title>`: the title is what fzf shows and matches, and the
+# id is what the preview renders and the pick opens.
+LAB_PICKER = ['--delimiter=\t', '--with-nth=2', '--prompt=lab ❯ ', '--preview', 'howto labs __render {1}', '--preview-window=right:62%']
 
 TEMPLATE = """\
 ---
@@ -149,27 +153,10 @@ def cmd_pick() -> int:
     labs = load_labs()
     if not labs:
         return warn_no_labs()
-    rows = '\n'.join(f'{lab_id}\t{meta["title"]}' for lab_id, meta in sorted(labs.items()))
-    try:
-        result = subprocess.run(
-            [
-                'fzf',
-                '--delimiter=\t',
-                '--with-nth=2',
-                '--prompt=lab ❯ ',
-                '--preview',
-                'howto labs __render {1}',
-                '--preview-window=right:62%',
-            ],
-            input=rows,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-    except FileNotFoundError:
-        error_console.print('fzf not found. Use [cyan]howto labs list[/] then [cyan]howto labs show <id>[/].')
+    rows = [f'{lab_id}\t{meta["title"]}' for lab_id, meta in sorted(labs.items())]
+    selected = find.run_fzf(rows, LAB_PICKER, 'Without a picker, use [cyan]howto labs list[/] then [cyan]howto labs show <id>[/].')
+    if selected is None:
         return 1
-    selected = result.stdout.strip()
     if not selected:
         return 0
     return cmd_show(selected.split('\t', 1)[0])

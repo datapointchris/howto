@@ -22,7 +22,6 @@ the first.
 """
 
 import shutil
-import subprocess
 from typing import Annotated
 
 import typer
@@ -30,6 +29,7 @@ from rich.text import Text
 
 from howto import cards
 from howto import index
+from howto import processes
 from howto import tools
 from howto.render import console
 from howto.render import error_console
@@ -55,9 +55,14 @@ PREVIEW = 'howto __preview {2} {3} {5} {6}'
 FIND_HEADER = 'Enter shows how to use it'
 CHOOSE_HEADER = 'Enter puts it on your command line'
 
+WITHOUT_A_PICKER = 'Without a picker, [cyan]howto show <name>[/] shows one thing and [cyan]howto list --json[/] lists all of them.'
 
-def run_fzf(lines: list[str], query: str, header: str) -> str | None:
+
+def run_fzf(lines: list[str], options: list[str], without_a_picker: str) -> str | None:
     """Pick one line with fzf: the row, '' when the pick was canceled, None when fzf is missing or failed.
+
+    Every picker in howto runs through here with its own fzf options, and
+    `without_a_picker` says what to type instead when fzf cannot run.
 
     Canceling and having no picker are different answers and every caller has
     to tell them apart. `choose` is read back through `$(...)`, where exit status
@@ -68,29 +73,22 @@ def run_fzf(lines: list[str], query: str, header: str) -> str | None:
     when it cannot run at all, as with no terminal to draw on, and prints why to
     the stderr captured here.
     """
-    if not shutil.which('fzf'):
+    result = processes.run(['fzf', *options], input='\n'.join(lines), capture=True)
+    if result.returncode == processes.NOT_INSTALLED:
         error_console.print('fzf is not installed on this machine.')
-        print_without_a_picker()
+        error_console.print(without_a_picker)
         return None
-    command = [
-        'fzf',
-        *FZF_COMMON,
-        f'--query={query}',
-        '--prompt=howto ❯ ',
-        f'--preview={PREVIEW}',
-        f'--header={header}',
-    ]
-    result = subprocess.run(command, input='\n'.join(lines), text=True, capture_output=True, check=False)
     if result.returncode == FZF_FAILED:
         said = result.stderr.strip().splitlines()
         error_console.print(f'fzf could not run: {said[0] if said else f"exited {result.returncode}"}')
-        print_without_a_picker()
+        error_console.print(without_a_picker)
         return None
     return result.stdout.strip()
 
 
-def print_without_a_picker() -> None:
-    error_console.print('Without a picker, [cyan]howto show <name>[/] shows one thing and [cyan]howto list --json[/] lists all of them.')
+def index_picker(query: str, header: str) -> list[str]:
+    """The fzf options for a pick over the index, which `find` and `choose` share."""
+    return [*FZF_COMMON, f'--query={query}', '--prompt=howto ❯ ', f'--preview={PREVIEW}', f'--header={header}']
 
 
 def index_lines(entries: list[index.Entry]) -> list[str]:
@@ -119,7 +117,7 @@ def cmd_find(term: str, sources: list[str] | None) -> int:
     entries = index.build_index(sources)
     if not entries:
         return explain_empty_index()
-    selected = run_fzf(index_lines(entries), term, FIND_HEADER)
+    selected = run_fzf(index_lines(entries), index_picker(term, FIND_HEADER), WITHOUT_A_PICKER)
     if selected is None:
         return 1
     if not selected:
@@ -142,7 +140,7 @@ def cmd_choose(term: str, sources: list[str] | None) -> int:
     entries = index.build_index(sources)
     if not entries:
         return explain_empty_index()
-    selected = run_fzf(index_lines(entries), term, CHOOSE_HEADER)
+    selected = run_fzf(index_lines(entries), index_picker(term, CHOOSE_HEADER), WITHOUT_A_PICKER)
     if selected is None:
         return 1
     if not selected:
@@ -168,11 +166,7 @@ def render_section(title: str, style: str) -> None:
 
 def delegate(command: list[str]) -> bool:
     """Run another tool's own renderer. False when the tool is not installed."""
-    try:
-        subprocess.run(command, check=False)
-    except FileNotFoundError:
-        return False
-    return True
+    return processes.run(command).returncode != processes.NOT_INSTALLED
 
 
 def cmd_show(subject: str, entries: list[index.Entry] | None = None) -> int:
