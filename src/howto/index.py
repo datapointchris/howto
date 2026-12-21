@@ -20,13 +20,18 @@ import functools
 import os
 import re
 import shlex
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+from howto import cards
 from howto import processes
+from howto import tools
 from howto.markdown import first_heading
 from howto.markdown import split_frontmatter
 from howto.paths import library_dir
+from howto.render import console
 from howto.tools import load_registry
 
 SHELL_DIR = Path(os.environ.get('SHELL_DIR') or Path.home() / '.local' / 'shell')
@@ -470,15 +475,80 @@ def index_zsh_keys() -> list[Entry]:
     return entries
 
 
+def any_name(name: str) -> bool:
+    return True
+
+
+@dataclass(frozen=True)
+class Lens:
+    """One collection: how its rows are built, and how one row is drawn.
+
+    `show` draws the row's part of the `howto show` composite. `preview` draws it
+    in fzf's preview pane and returns an exit status. `could_hold` says, without
+    building anything, whether a name could be one of its rows.
+
+    A preview runs on every keystroke. Where `previews_from_line` is set, it
+    draws from the name, command and description that the picker's line carries,
+    and builds nothing. Otherwise it builds this one collection to find the row.
+    """
+
+    build: Callable[[], list[Entry]]
+    show: Callable[[Entry], None]
+    preview: Callable[[Entry], int]
+    could_hold: Callable[[str], bool] = any_name
+    previews_from_line: bool = False
+
+
+def shell_lens(build: Callable[[], list[Entry]], card: Callable[[Entry], None], **kwargs: Any) -> Lens:
+    """A collection whose row is drawn as one card, the same in the composite and the preview."""
+
+    def show(entry: Entry) -> None:
+        console.print()
+        card(entry)
+
+    def preview(entry: Entry) -> int:
+        card(entry)
+        return 0
+
+    return Lens(build=build, show=show, preview=preview, **kwargs)
+
+
+def preview_tool(entry: Entry) -> int:
+    tools.render_tool(entry.name, tools.load_registry().get(entry.name) or {})
+    return 0
+
+
+def key_card(entry: Entry) -> None:
+    """A tmux key is a key, not a command, so there is nothing for a `↳` line to carry."""
+    tools.card_title(entry.invocation, entry.source)
+    tools.card_detail(entry.description, brief=False)
+
+
+# Every collection, in the order `howto show` draws them and `--source` lists them.
 LENSES = {
-    'tool': index_tools,
-    'card': index_cards,
-    'func': index_functions,
-    'alias': index_aliases,
-    'git': index_git_aliases,
-    'forgit': index_forgit,
-    'tmux': index_tmux_keys,
-    'zsh': index_zsh_keys,
+    'tool': Lens(
+        build=index_tools,
+        show=lambda entry: tools.show_section(entry.name, entry.invocation),
+        preview=preview_tool,
+        previews_from_line=True,
+    ),
+    'card': Lens(
+        build=index_cards,
+        show=lambda entry: cards.show_section(entry.name),
+        preview=lambda entry: cards.cmd_render_preview(entry.name),
+        previews_from_line=True,
+    ),
+    'func': shell_lens(index_functions, lambda entry: tools.render_function(entry.name, entry.description, entry.body)),
+    'alias': shell_lens(index_aliases, lambda entry: tools.render_alias(entry.name, entry.command, entry.description)),
+    'git': shell_lens(index_git_aliases, lambda entry: tools.render_git_alias(entry.name, entry.command)),
+    'forgit': shell_lens(index_forgit, lambda entry: tools.render_forgit(entry.name, entry.command)),
+    'tmux': shell_lens(index_tmux_keys, key_card),
+    'zsh': shell_lens(
+        index_zsh_keys,
+        lambda entry: tools.render_zsh_key(entry.name, entry.command, entry.description),
+        could_hold=could_be_zsh_key,
+        previews_from_line=True,
+    ),
 }
 
 
@@ -491,5 +561,5 @@ def build_index(sources: list[str] | None = None) -> list[Entry]:
     wanted = sources or list(LENSES)
     entries: list[Entry] = []
     for source in wanted:
-        entries.extend(LENSES[source]())
+        entries.extend(LENSES[source].build())
     return sorted(entries, key=lambda entry: (entry.source, entry.name))

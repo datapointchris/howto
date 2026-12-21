@@ -21,9 +21,11 @@ row's command is on PATH. No command lists rows as stale or meant for another ma
 asks a machine manifest what this box should hold. Diagnosing a box against the rules for that box
 belongs to whatever configures it.
 
-**The registry's card renderers take plain arguments, not index rows.** That is what lets
-`find.cmd_show` compose a registry card, a card and a shell function on one page without `tools`
-importing `index`.
+**The registry's card renderers take plain arguments, not index rows.** Each lens in
+`index.LENSES` passes its row's fields to them, so `find.cmd_show` can compose a registry card, a
+card and a shell function on one page without `tools` importing `index`. `LENSES` is the one
+roster of collections: what builds each one, how its row is drawn, and the order `howto show`
+draws them in.
 
 **`library.autosync` starts a pull on every run and never waits.** It is detached and fast-forward
 only. The pull holds an exclusive `flock` on the cache's `library-sync.lock` for as long as it

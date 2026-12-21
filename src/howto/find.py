@@ -15,22 +15,20 @@ fzf is shelled out to rather than reimplemented. It is already the picker
 everywhere else on a terminal, and a Python reimplementation would be a worse
 one that also had to be maintained.
 
-Nothing here renders a subject itself. Each lens hands off to whatever owns it —
+Nothing here renders a subject itself, or names a collection. Each lens in
+`index.LENSES` declares how its row is drawn, and hands off to whatever owns it —
 `howto.tools` for anything out of the registry or the shell files, `howto.cards`
 for a card — because a second renderer is a second thing to keep in step with
 the first.
 """
 
-import shutil
 from typing import Annotated
 
 import typer
 from rich.text import Text
 
-from howto import cards
 from howto import index
 from howto import processes
-from howto import tools
 from howto.render import console
 from howto.render import error_console
 from howto.render import print_json_rows
@@ -159,30 +157,20 @@ def lens_sources(subject: str, sources: list[str] | None = None) -> dict[str, in
     return {entry.source: entry for entry in index.build_index(sources) if entry.name == subject}
 
 
-def render_section(title: str, style: str) -> None:
-    console.print()
-    console.print(Text(title, style=style))
-
-
-def delegate(command: list[str]) -> bool:
-    """Run another tool's own renderer. False when the tool is not installed."""
-    return processes.run(command).returncode != processes.NOT_INSTALLED
-
-
 def cmd_show(subject: str, entries: list[index.Entry] | None = None) -> int:
     """How to use one tool or command, from every collection in the library that has it.
 
-    Assembled in a fixed order so the same subject reads the same way every
-    time, and each section names the collection it came from — a composite that
-    hides its sources is one you cannot go and correct.
+    Assembled in the order of `index.LENSES`, so the same subject reads the same
+    way every time, and each section names the collection it came from — a
+    composite that hides its sources is one you cannot go and correct.
 
     `entries` is every collection's rows when the caller has already built
-    them, as `find` has. Otherwise each collection is built here, and the zsh
-    one only for a name shaped like its rows, because building it starts an
-    interactive zsh.
+    them, as `find` has. Otherwise each collection that could hold the name is
+    built here. The zsh one could only for a name shaped like its rows, which
+    matters because building it starts an interactive zsh.
     """
     if entries is None:
-        found = lens_sources(subject, [source for source in index.LENSES if source != 'zsh' or index.could_be_zsh_key(subject)])
+        found = lens_sources(subject, [source for source, lens in index.LENSES.items() if lens.could_hold(subject)])
     else:
         found = {entry.source: entry for entry in entries if entry.name == subject}
     if not found:
@@ -198,48 +186,10 @@ def cmd_show(subject: str, entries: list[index.Entry] | None = None) -> int:
     console.rule(f'[cyan]{subject}', align='left')
     console.print(Text(f'Found in: {", ".join(sorted(found))}', style='blue'))
 
-    if 'tool' in found:
-        entry = found['tool']
-        render_section(f'registry — {entry.invocation}', 'yellow')
-        tools.render_tool(subject, tools.load_registry().get(subject) or {}, heading=False)
-        # A heading is a promise that something follows it. tldr answers for
-        # itself when it has no page, so absence of the binary is the one case
-        # that would leave the promise unkept.
-        if shutil.which('tldr'):
-            render_section('tldr — common examples', 'blue')
-            delegate(['tldr', tools.invocation_head(entry.invocation)])
-    if 'card' in found:
-        render_section('card — your reference card', 'cyan')
-        # Flushed first because bat writes straight to the terminal, and the
-        # heading above must land before the card it introduces.
-        console.file.flush()
-        cards.cmd_show(subject)
-    for source in ('func', 'alias', 'git', 'forgit', 'zsh', 'tmux'):
+    for source, lens in index.LENSES.items():
         if source in found:
-            console.print()
-            render_lens_card(found[source])
+            lens.show(found[source])
     return 0
-
-
-def render_lens_card(entry: index.Entry) -> None:
-    """The card shape belonging to whichever shell collection this row came from.
-
-    The fallback is the shape for a row that is not a command — a tmux keybinding
-    is a key, so there is nothing for a `↳` line to carry.
-    """
-    if entry.source == 'func':
-        tools.render_function(entry.name, entry.description, entry.body)
-    elif entry.source == 'alias':
-        tools.render_alias(entry.name, entry.command, entry.description)
-    elif entry.source == 'git':
-        tools.render_git_alias(entry.name, entry.command)
-    elif entry.source == 'forgit':
-        tools.render_forgit(entry.name, entry.command)
-    elif entry.source == 'zsh':
-        tools.render_zsh_key(entry.name, entry.command, entry.description)
-    else:
-        tools.card_title(entry.invocation, entry.source)
-        tools.card_detail(entry.description, brief=False)
 
 
 TermArgument = Annotated[list[str] | None, typer.Argument(help='What to search for.')]
@@ -310,24 +260,21 @@ def preview_command(
 ) -> None:
     """Render one row for the fzf preview pane.
 
-    Runs once per keystroke, so it builds the one collection fzf named rather
-    than the whole index. A zsh row builds none: its card is drawn from the
-    command and description the picker's line carries, because building that
-    collection starts an interactive zsh. A source fzf could not have produced
-    renders nothing: the preview pane is not where a usage error is worth
-    printing.
+    Runs once per keystroke, so it builds at most the one collection fzf named
+    rather than the whole index. A lens that previews from the line builds none:
+    its row is drawn from the name, command and description the picker's line
+    carries. That matters most for the zsh lens, because building it starts an
+    interactive zsh. A source fzf could not have produced, or a row its
+    collection does not hold, renders nothing: the preview pane is not where a
+    usage error is worth printing.
     """
-    if source == 'zsh':
-        tools.render_zsh_key(name, command, description)
+    lens = index.LENSES.get(source)
+    if lens is None:
         raise typer.Exit(0)
-    if source == 'tool':
-        tools.render_tool(name, tools.load_registry().get(name) or {})
-        raise typer.Exit(0)
-    if source == 'card':
-        raise typer.Exit(cards.cmd_render_preview(name))
-    if source in index.LENSES and (entry := lens_sources(name, [source]).get(source)):
-        render_lens_card(entry)
-    raise typer.Exit(0)
+    entry: index.Entry | None = index.Entry(source=source, name=name, invocation=name, command=command, description=description)
+    if not lens.previews_from_line:
+        entry = lens_sources(name, [source]).get(source)
+    raise typer.Exit(lens.preview(entry) if entry else 0)
 
 
 def list_command(

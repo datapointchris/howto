@@ -1,4 +1,4 @@
-"""howto's shared consoles, the document every --json read prints, and whether anyone can be asked a question.
+"""howto's shared consoles and section heading, the document every --json read prints, and whether anyone can be asked a question.
 
 Lines carrying content from the library are built as `Text` rather than markup
 strings — `Text.append` does not parse `[...]`, so a bracket in a description
@@ -9,6 +9,7 @@ import json
 import sys
 
 from rich.console import Console
+from rich.text import Text
 
 # The version every schema under `schemas/` pins with `const`. A shape change to
 # one document gives that document a version of its own.
@@ -35,6 +36,12 @@ def print_json_rows(key: str, rows: list[dict]) -> None:
     width and would put newlines inside JSON strings.
     """
     print(json.dumps({'schema_version': SCHEMA_VERSION, key: rows}, indent=2))
+
+
+def section_heading(title: str, style: str) -> None:
+    """The heading over one collection's part of the `howto show` composite."""
+    console.print()
+    console.print(Text(title, style=style))
 
 
 def set_no_input(value: bool) -> None:

@@ -37,7 +37,7 @@ def fixture_library(monkeypatch):
     monkeypatch.setattr(cards, 'CARDS_DIR', FIXTURES / 'cards')
     monkeypatch.setattr(index, 'CARDS_DIR', FIXTURES / 'cards')
     monkeypatch.setattr(labs, 'LABS_DIR', FIXTURES / 'labs')
-    monkeypatch.setattr(index, 'LENSES', {'tool': index.index_tools, 'card': index.index_cards})
+    monkeypatch.setattr(index, 'LENSES', {source: index.LENSES[source] for source in ('tool', 'card')})
 
 
 @pytest.mark.parametrize('schema', sorted(READS))

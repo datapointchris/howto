@@ -28,6 +28,7 @@ from howto.paths import library_dir
 from howto.render import console
 from howto.render import error_console
 from howto.render import print_json_rows
+from howto.render import section_heading
 from howto.shell import CARD_ID
 
 CARDS_DIR = library_dir() / 'cards'
@@ -105,6 +106,15 @@ def cmd_show(card_id: str) -> int:
         return unknown_card(card_id)
     render_body(cards[card_id]['path'])
     return 0
+
+
+def show_section(card_id: str) -> None:
+    """A card's part of the `howto show` composite: a heading, then the card."""
+    section_heading('card — your reference card', 'cyan')
+    # Flushed first because bat writes straight to the terminal, and the
+    # heading above must land before the card it introduces.
+    console.file.flush()
+    cmd_show(card_id)
 
 
 def cmd_render_preview(card_id: str) -> int:

@@ -31,10 +31,12 @@ import yaml
 from rich.padding import Padding
 from rich.text import Text
 
+from howto import processes
 from howto.paths import library_dir
 from howto.render import console
 from howto.render import error_console
 from howto.render import print_json_rows
+from howto.render import section_heading
 
 REGISTRY = library_dir() / 'tools' / 'registry.yml'
 
@@ -270,6 +272,18 @@ def path_check(name: str, meta: dict) -> tuple[str, bool]:
     if head and shutil.which(head):
         return head, True
     return head or name, False
+
+
+def show_section(name: str, invocation: str) -> None:
+    """A registry row's part of the `howto show` composite: its card, then tldr's examples."""
+    section_heading(f'registry — {invocation}', 'yellow')
+    render_tool(name, load_registry().get(name) or {}, heading=False)
+    # A heading is a promise that something follows it. tldr answers for
+    # itself when it has no page, so absence of the binary is the one case
+    # that would leave the promise unkept.
+    if shutil.which('tldr'):
+        section_heading('tldr — common examples', 'blue')
+        processes.run(['tldr', invocation_head(invocation)])
 
 
 def render_function(name: str, description: str, body: str = '') -> None:
