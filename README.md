@@ -117,7 +117,8 @@ other shell, `$(howto choose)` prints the pick.
 ## What it writes
 
 - **The library checkout**, under `$XDG_DATA_HOME`, and the cards and Labs you create in it.
-- **A cache** under `$XDG_CACHE_HOME/howto/`: the outcome of the last background pull. The next
-  pull rewrites it.
+- **A cache** under `$XDG_CACHE_HOME/howto/`: the outcome of the last pull, which the next
+  pull rewrites, and an empty lock file that keeps two pulls from running at once. The lock file
+  stays there between pulls.
 - **The update check's timestamp**, at `$XDG_STATE_HOME/howto/autoupdate-<machine>.json`. Set
   `NO_AUTO_UPDATE` and it never checks or writes.
