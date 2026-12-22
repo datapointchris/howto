@@ -84,7 +84,7 @@ pull is fast-forward only, so it never merges into, or overwrites, a card you ar
 | `$HOWTO_LIBRARY_DIR`    | The library checkout, for this shell                                |
 | `library_dir`           | The same, in `$XDG_CONFIG_HOME/howto/config.toml`, for this machine |
 | `$HOWTO_LIBRARY_REMOTE` | Where the first-run clone comes from, such as a fork                |
-| `$SHELL_DIR`            | The directory of `*.sh` files read for functions and aliases        |
+| `$HOWTO_SHELL_DIR`      | The directory of `*.sh` files read for functions and aliases        |
 | `$FORGIT_PLUGIN`        | The forgit plugin file read for its shortcuts                       |
 
 The variable beats the config file, and the config file beats the default. `howto library status`

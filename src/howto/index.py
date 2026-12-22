@@ -34,7 +34,7 @@ from howto.paths import library_dir
 from howto.render import console
 from howto.tools import load_registry
 
-SHELL_DIR = Path(os.environ.get('SHELL_DIR') or Path.home() / '.local' / 'shell')
+SHELL_DIR = Path(os.environ.get('HOWTO_SHELL_DIR') or Path.home() / '.local' / 'shell')
 CARDS_DIR = library_dir() / 'cards'
 FORGIT_PLUGIN = Path(os.environ.get('FORGIT_PLUGIN') or Path.home() / '.config' / 'zsh' / 'plugins' / 'forgit' / 'forgit.plugin.zsh')
 
