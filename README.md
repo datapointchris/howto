@@ -37,9 +37,9 @@ howto labs choose           # a Lab to work through in a second pane
 
 The first command clones the library from
 [terminal-library](https://github.com/datapointchris/terminal-library) into
-`$XDG_DATA_HOME/terminal-library/`. Every later command starts a `git pull --ff-only` there in the
-background and never waits for it. A failed pull is reported on the next run, and
-`howto library sync` retries it in the foreground.
+`$XDG_DATA_HOME/terminal-library/`. Every later command outside `howto library` and `howto shell`
+starts a `git pull --ff-only` there in the background and never waits for it. The next such command
+reports a failed pull, and `howto library sync` retries it in the foreground.
 
 ## Commands
 

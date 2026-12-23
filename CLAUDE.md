@@ -27,11 +27,12 @@ card and a shell function on one page without `tools` importing `index`. `LENSES
 roster of collections: what builds each one, how its row is drawn, and the order `howto show`
 draws them in.
 
-**`library.autosync` starts a pull on every run and never waits.** It is detached and fast-forward
-only. The pull holds an exclusive `flock` on the cache's `library-sync.lock` for as long as it
-runs, and a run that finds it held starts no pull. The lock file is never removed. A pull stalled
-below a minimum transfer rate gives up. A failed pull leaves git's stderr in the cache's
-`library-sync.log`, which the next run reports. Help screens and the fzf preview never start one.
+**`library.autosync` starts a pull on every run outside `howto library` and `howto shell`, and never
+waits.** It is detached and fast-forward only. The pull holds an exclusive `flock` on the cache's
+`library-sync.lock` for as long as it runs, and a run that finds it held starts no pull. The lock
+file is never removed. A pull or first-run clone stalled below a minimum transfer rate gives up. A
+failed pull leaves git's stderr in the cache's `library-sync.log`, which the next run that pulls
+reports. Help screens, a group run bare and the fzf preview never start one.
 `howto library sync` runs the same `library.pull_argv` in the foreground. It waits for the lock
 rather than skipping, and it writes the same log.
 
