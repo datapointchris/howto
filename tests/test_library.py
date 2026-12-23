@@ -148,17 +148,21 @@ def test_a_pull_already_in_flight_is_not_started_twice(synced):
 def test_a_preview_or_a_help_screen_does_not_pull():
     """A preview redraws on every keystroke. Typer runs the root callback before
     answering any --help, so without this every help screen starts a pull. The
-    preview commands are the ones the command tree registers hidden."""
-    machine_driven = cli.hidden_commands(typer.main.get_command(cli.app))
+    preview commands are the ones the command tree registers hidden. A group
+    named bare prints its help too."""
+    root = typer.main.get_command(cli.app)
     for argv in (
         ['howto', '__preview', 'card', 'a-card'],
         ['howto', 'labs', '__render', 'a-lab'],
         ['howto', '--help'],
         ['howto', 'cards', 'show', '-h'],
+        ['howto', 'cards'],
+        ['howto', '--no-input', 'tools', 'categories'],
     ):
-        assert library.worth_a_pull(argv, machine_driven) is False, argv
+        assert cli.needs_the_library(argv, root) is False, argv
 
-    assert library.worth_a_pull(['howto', 'find'], machine_driven) is True
+    for argv in (['howto', 'find'], ['howto', 'cards', 'show', 'a-card'], ['howto', 'find', 'cards']):
+        assert cli.needs_the_library(argv, root) is True, argv
 
 
 def test_an_unfinished_card_is_not_the_price_of_a_background_sync(synced):

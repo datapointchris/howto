@@ -167,6 +167,32 @@ def hidden_commands(command: 'click.Command') -> frozenset[str]:
     return frozenset(names)
 
 
+def invoked_commands(root: 'click.Command', argv: list[str]) -> list['click.Command']:
+    """The commands a command line names, from the root down, read from its words that are not options."""
+    chain: list[click.Command] = []
+    command = root
+    for word in argv[1:]:
+        if word.startswith('-'):
+            continue
+        if not isinstance(command, TyperGroup) or word not in command.commands:
+            break
+        command = command.commands[word]
+        chain.append(command)
+    return chain
+
+
+def needs_the_library(argv: list[str], root: 'click.Command') -> bool:
+    """Whether this command line is one where the clone, the pull and the update notice belong.
+
+    Every group prints its help when it is named with no command under it, as
+    `howto cards` is, and a help screen reads no cards.
+    """
+    if not library.worth_a_pull(argv, hidden_commands(root)):
+        return False
+    chain = invoked_commands(root, argv)
+    return bool(chain) and not isinstance(chain[-1], TyperGroup)
+
+
 def version_callback(asked: bool) -> None:
     """`howto --version`, in the one line every CLI here answers it with."""
     if not asked:
@@ -199,10 +225,11 @@ def root(
     """
     set_no_input(no_input)
     # A help screen reads no cards, so neither the clone nor the pull belongs on
-    # one. Typer runs this callback before answering a subcommand's --help. The
-    # update notice is skipped on the same runs: nobody reads a line on stderr
-    # from a help screen or from the preview fzf runs on every keystroke.
-    if not library.worth_a_pull(sys.argv, hidden_commands(ctx.find_root().command)):
+    # one. Typer runs this callback before answering a subcommand's --help, and
+    # before a bare group prints its help. The update notice is skipped on the
+    # same runs: nobody reads a line on stderr from a help screen or from the
+    # preview fzf runs on every keystroke.
+    if not needs_the_library(sys.argv, ctx.find_root().command):
         return
     library.ensure_cloned()
     if ctx.invoked_subcommand != 'library':
