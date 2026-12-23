@@ -174,9 +174,15 @@ def index_functions() -> list[Entry]:
             pending, name = (name, line[4:].strip()), ''
         elif line and not line.startswith('#'):
             # The definition line itself; everything up to the closing brace is
-            # the body.
-            body = [] if pending else None
+            # the body. A definition that closes on its own line, such as
+            # `extract() { ... }`, is the whole body, and the next annotation
+            # starts a new row.
             name = ''
+            if pending and line.rstrip().endswith('}'):
+                body = [line]
+                flush()
+            else:
+                body = [] if pending else None
     flush()
     return entries
 

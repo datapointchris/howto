@@ -96,7 +96,9 @@ def collections(tmp_path, monkeypatch):
     monkeypatch.setattr(index, 'FORGIT_PLUGIN', tmp_path / 'no-forgit')
     monkeypatch.setattr(index, 'SHELL_DIR', tmp_path / 'shell')
     (tmp_path / 'shell').mkdir()
-    (tmp_path / 'shell' / 'functions.sh').write_text('#@gwip\n#--> commit work in progress\ngwip() {\n  :\n}\n')
+    (tmp_path / 'shell' / 'functions.sh').write_text(
+        '#@unpack\n#--> extract any archive\nunpack() { tar xf "$1"; }\n#@gwip\n#--> commit work in progress\ngwip() {\n  :\n}\n'
+    )
     (tmp_path / 'shell' / 'aliases.sh').write_text('# list files\nalias ll="eza -l"\n')
 
 
@@ -154,7 +156,11 @@ def test_functions_need_the_annotation_to_be_indexed():
 
 
 def test_a_function_carries_its_body_because_that_is_the_refresher():
-    assert by_name(index.index_functions())['gwip'].body == '  :'
+    """A function written on one line is its own body, and the function after it is still read."""
+    functions = by_name(index.index_functions())
+
+    assert functions['gwip'].body == '  :'
+    assert functions['unpack'].body == 'unpack() { tar xf "$1"; }'
 
 
 def test_an_annotated_function_with_no_definition_still_yields_a_row(monkeypatch, tmp_path):
