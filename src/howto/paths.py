@@ -58,31 +58,23 @@ def load_config() -> dict[str, Any]:
         return {}
 
 
-def resolve_path(env_var: str, key: str, default: Path, config: dict[str, Any] | None = None) -> Path:
-    """Resolve a shared path: $env_var, then the config key, then the default.
+def resolve_path(env_var: str, key: str, default: Path, config: dict[str, Any] | None = None) -> tuple[Path, str]:
+    """A shared path and the layer that supplied it: $env_var, then the config key, then the default.
 
-    ``or`` rather than a two-argument get: a variable exported as empty is what a
-    partially-initialized shell produces, and taking that as an answer resolves
-    the path to the root.
+    The source travels with the value because the value alone does not explain
+    itself: an empty library is usually a config that was never read, not a
+    wrong path.
+
+    A variable exported as empty is skipped rather than taken as an answer. A
+    partially-initialized shell produces one, and taking it would resolve the
+    path to the root.
     """
     config = load_config() if config is None else config
-    value = os.environ.get(env_var) or config.get(key)
-    return Path(value).expanduser() if value else default
-
-
-def setting_source(env_var: str, key: str, config: dict[str, Any] | None = None) -> str:
-    """Which layer supplied a setting.
-
-    Travels with the value because the value alone does not explain itself: an
-    empty library is usually a config that was never read, not a wrong path.
-    Kept in step with resolve_path by hand.
-    """
-    config = load_config() if config is None else config
-    if os.environ.get(env_var):
-        return f'${env_var}'
-    if config.get(key):
-        return str(config_path())
-    return 'default'
+    if value := os.environ.get(env_var):
+        return Path(value).expanduser(), f'${env_var}'
+    if value := config.get(key):
+        return Path(value).expanduser(), str(config_path())
+    return default, 'default'
 
 
 def library_dir() -> Path:
@@ -96,9 +88,14 @@ def library_dir() -> Path:
     machine that authors cards points one rung at the checkout it commits from,
     so writing a card and reading it are one file.
     """
-    return resolve_path(LIBRARY_DIR_ENV, 'library_dir', xdg_data_home() / 'terminal-library')
+    return resolve_library_dir()[0]
 
 
 def library_source() -> str:
     """Which layer named the checkout, for the commands that report it."""
-    return setting_source(LIBRARY_DIR_ENV, 'library_dir')
+    return resolve_library_dir()[1]
+
+
+def resolve_library_dir() -> tuple[Path, str]:
+    """The library checkout and the layer that named it, from one walk of the rungs."""
+    return resolve_path(LIBRARY_DIR_ENV, 'library_dir', xdg_data_home() / 'terminal-library')
