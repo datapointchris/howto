@@ -35,8 +35,10 @@ from howto import processes
 from howto.paths import library_dir
 from howto.render import console
 from howto.render import error_console
+from howto.render import literal_markup
 from howto.render import print_json_rows
 from howto.render import section_heading
+from howto.render import strip_control_sequences
 
 REGISTRY = library_dir() / 'tools' / 'registry.yml'
 
@@ -152,13 +154,14 @@ def clip_brief(text: str, indent: int) -> str:
 def card_title(name: str, kind: str) -> None:
     """The identity line every card shape opens with, whatever it is drawing."""
     line = Text('  ')
-    line.append(name, style='cyan')
+    line.append(strip_control_sequences(name), style='cyan')
     line.append('  ')
     line.append(f'({kind})', style='green')
     console.print(line, no_wrap=True, overflow='ellipsis')
 
 
 def card_detail(text: str, brief: bool, indent: int = 2) -> None:
+    text = strip_control_sequences(text)
     if not text:
         return
     console.print(Text(f'  {clip_brief(text, indent) if brief else text}'))
@@ -166,6 +169,7 @@ def card_detail(text: str, brief: bool, indent: int = 2) -> None:
 
 def card_arrow(text: str, brief: bool) -> None:
     """The `↳ <command>` line: what to type, on the row under what it is."""
+    text = strip_control_sequences(text)
     line = Text('  ')
     line.append('↳ ', style='yellow')
     line.append(clip_brief(text, 4) if brief else text)
@@ -176,7 +180,7 @@ def field(label: str, value: str) -> None:
     """A short value on the label's own line: `Category: file-viewer`."""
     line = Text()
     line.append(f'{label}: ', style='yellow')
-    line.append(value)
+    line.append(strip_control_sequences(value))
     console.print(line)
 
 
@@ -190,7 +194,7 @@ def block(label: str, value: str) -> None:
     sentence keeps the indent instead of starting back at column zero.
     """
     console.print(Text(f'{label}:', style='yellow'))
-    console.print(Padding(Text(value), (0, 0, 0, 2)))
+    console.print(Padding(Text(strip_control_sequences(value)), (0, 0, 0, 2)))
     console.print()
 
 
@@ -215,7 +219,7 @@ def render_tool(name: str, meta: dict, brief: bool = False, heading: bool = True
         return
 
     if heading:
-        console.rule(f'[cyan]{name}', align='left')
+        console.rule(f'[cyan]{literal_markup(name)}', align='left')
         console.print()
     if description := meta.get('description'):
         block('Description', description)
@@ -235,10 +239,10 @@ def render_tool(name: str, meta: dict, brief: bool = False, heading: bool = True
             if not example.get('cmd'):
                 continue
             line = Text('  $ ')
-            line.append(example['cmd'], style='cyan')
+            line.append(strip_control_sequences(example['cmd']), style='cyan')
             console.print(line, no_wrap=True, overflow='ellipsis')
             if example.get('desc'):
-                console.print(Text(f'    {example["desc"]}'))
+                console.print(Text(f'    {strip_control_sequences(example["desc"])}'))
 
     console.print()
     if notes := meta.get('notes'):
@@ -254,6 +258,7 @@ def render_tool(name: str, meta: dict, brief: bool = False, heading: bool = True
     # are never on PATH and are perfectly runnable, so a card calling every miss
     # a stale entry would be wrong most of the times it spoke.
     command, on_path = path_check(name, meta)
+    command = strip_control_sequences(command)
     if on_path:
         console.print(Text.from_markup('[green]✓[/] ') + Text(f'{command} is on PATH'))
     else:
@@ -296,7 +301,7 @@ def render_function(name: str, description: str, body: str = '') -> None:
     card_detail(description, brief=False)
     if body:
         console.print()
-        for line in body.splitlines():
+        for line in strip_control_sequences(body).splitlines():
             console.print(Text(f'    {line}'), no_wrap=True, overflow='ellipsis')
 
 
@@ -407,11 +412,11 @@ def cmd_list(category: str | None, as_json: bool) -> int:
     width = max(len(name) for name, _ in chain.from_iterable(grouped.values()))
     for group in sorted(grouped):
         console.print()
-        console.print(Text(group, style='yellow'))
+        console.print(Text(strip_control_sequences(group), style='yellow'))
         for name, description in grouped[group]:
             line = Text('  ')
-            line.append(name.ljust(width), style='green')
-            line.append(f'  {description}')
+            line.append(strip_control_sequences(name).ljust(width), style='green')
+            line.append(f'  {strip_control_sequences(description)}')
             console.print(line, no_wrap=True, overflow='ellipsis')
     shown = sum(len(rows) for rows in grouped.values())
     console.print(f'\n  {shown} tools · [cyan]howto tools show <name>[/]')
@@ -439,7 +444,7 @@ def cmd_categories_list(as_json: bool) -> int:
     width = max(len(name) for name in counts)
     for name in sorted(counts):
         line = Text('  ')
-        line.append(name.ljust(width), style='green')
+        line.append(strip_control_sequences(name).ljust(width), style='green')
         line.append(f'  {counts[name]}')
         console.print(line)
     console.print('\n  [cyan]howto tools list --category <name>[/]')

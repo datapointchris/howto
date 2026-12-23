@@ -2,13 +2,17 @@
 
 Lines carrying content from the library are built as `Text` rather than markup
 strings — `Text.append` does not parse `[...]`, so a bracket in a description
-cannot be swallowed as a style tag.
+cannot be swallowed as a style tag. That text also passes through
+`strip_control_sequences` before it is printed, because the library is a
+checkout anyone with push access to its remote writes.
 """
 
 import json
+import re
 import sys
 
 from rich.console import Console
+from rich.markup import escape
 from rich.text import Text
 
 # The version every schema under `schemas/` pins with `const`. A shape change to
@@ -27,6 +31,24 @@ error_console = Console(stderr=True, highlight=False)
 # every invocation and rewrites it, so an in-process run never inherits the
 # last one's value.
 no_input = False
+
+# OSC up to its BEL or ST, CSI to its final byte, any other ESC sequence, then
+# each C0 or C1 byte but newline and tab. Rich drops only BEL, BS, VT, FF and
+# CR, so a card printed as written could set the clipboard, retitle the window
+# or overwrite the lines around it.
+CONTROL_SEQUENCE = re.compile(
+    r'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f]'
+)
+
+
+def strip_control_sequences(text: str) -> str:
+    """Text howto did not write, with nothing left in it that a terminal would act on."""
+    return CONTROL_SEQUENCE.sub('', text)
+
+
+def literal_markup(text: str) -> str:
+    """Library text as Rich markup that prints it as plain characters."""
+    return escape(strip_control_sequences(text))
 
 
 def print_json_rows(key: str, rows: list[dict]) -> None:

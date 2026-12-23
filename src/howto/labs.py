@@ -34,6 +34,7 @@ from howto.render import can_prompt
 from howto.render import console
 from howto.render import error_console
 from howto.render import print_json_rows
+from howto.render import strip_control_sequences
 from howto.shell import LAB_ID
 
 LABS_DIR = library_dir() / LABS_SUBDIR
@@ -96,12 +97,12 @@ def deck_rows() -> list[dict]:
 
 def render_row(row: dict) -> None:
     line = Text('  ')
-    line.append(row['id'], style='yellow')
-    line.append(f'  {row["title"]}')
+    line.append(strip_control_sequences(row['id']), style='yellow')
+    line.append(f'  {strip_control_sequences(row["title"])}')
     console.print(line)
     if row['tags']:
         tags = Text('      ')
-        tags.append(f'#{" #".join(row["tags"])}', style='cyan')
+        tags.append(strip_control_sequences(f'#{" #".join(map(str, row["tags"]))}'), style='cyan')
         console.print(tags)
 
 
@@ -155,7 +156,7 @@ def cmd_pick() -> int:
     labs = load_labs()
     if not labs:
         return warn_no_labs()
-    rows = [f'{lab_id}\t{meta["title"]}' for lab_id, meta in sorted(labs.items())]
+    rows = [f'{lab_id}\t{strip_control_sequences(meta["title"])}' for lab_id, meta in sorted(labs.items())]
     selected = find.run_fzf(rows, LAB_PICKER, 'Without a picker, use [cyan]howto labs list[/] then [cyan]howto labs show <id>[/].')
     if selected is None:
         return 1
@@ -248,14 +249,14 @@ def cmd_flash(subject: str | None = None) -> int:
         # rich would otherwise read as a style tag and swallow.
         counter = Text('  ')
         counter.append(f'{i}/{len(cards)}', style='yellow')
-        counter.append(f'  [{card["tool"]}]')
+        counter.append(f'  [{strip_control_sequences(card["tool"])}]')
         console.print(counter)
-        console.print(Text(f'  {card["prompt"]}'))
+        console.print(Text(f'  {strip_control_sequences(card["prompt"])}'))
         try:
             if console.input('  [cyan]Enter to reveal · q to quit ❯ [/]').strip().lower() == 'q':
                 break
             answer = Text('  ')
-            answer.append(f'$ {card["answer"]}', style='green')
+            answer.append(f'$ {strip_control_sequences(card["answer"])}', style='green')
             console.print(answer)
             got = console.input(r'  got it? \[y/N] ❯ ').strip().lower()
         except EOFError:

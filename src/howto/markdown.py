@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from howto import processes
+from howto.render import strip_control_sequences
 
 # libyaml's loader where PyYAML was built with it, as its wheels are. It parses
 # several times faster than the pure-Python one, and every card's frontmatter
@@ -66,7 +67,9 @@ def render_body(path: Path, *, for_preview: bool = False) -> None:
     fzf preview pane — and bat would otherwise strip it on seeing no terminal.
     A preview additionally suppresses paging, which would hang the pane.
     """
-    body = strip_frontmatter(path.read_text()).lstrip('\n')
+    # Stripped before bat sees it, so the only escape sequences on the terminal
+    # are the ones bat writes to color the markdown.
+    body = strip_control_sequences(strip_frontmatter(path.read_text()).lstrip('\n'))
     args = ['bat', '--style=plain', '--language=markdown', '--color=always']
     if for_preview:
         args.append('--paging=never')

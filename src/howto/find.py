@@ -31,7 +31,9 @@ from howto import index
 from howto import processes
 from howto.render import console
 from howto.render import error_console
+from howto.render import literal_markup
 from howto.render import print_json_rows
+from howto.render import strip_control_sequences
 
 FZF_FAILED = 2
 
@@ -102,7 +104,8 @@ def index_lines(entries: list[index.Entry]) -> list[str]:
     every highlighted row.
     """
     return [
-        f'{entry.display()}\t{entry.source}\t{entry.name}\t{entry.invocation}\t{entry.command}\t{entry.description}' for entry in entries
+        f'{strip_control_sequences(entry.display())}\t{entry.source}\t{entry.name}\t{entry.invocation}\t{entry.command}\t{entry.description}'
+        for entry in entries
     ]
 
 
@@ -183,7 +186,7 @@ def cmd_show(subject: str, entries: list[index.Entry] | None = None) -> int:
         error_console.print(hint)
         return 1
 
-    console.rule(f'[cyan]{subject}', align='left')
+    console.rule(f'[cyan]{literal_markup(subject)}', align='left')
     console.print(Text(f'Found in: {", ".join(sorted(found))}', style='blue'))
 
     for source, lens in index.LENSES.items():
@@ -305,5 +308,5 @@ def list_command(
             print(entry.display())
         raise typer.Exit(0)
     for entry in entries:
-        console.print(Text(entry.display()), no_wrap=True, overflow='ellipsis')
+        console.print(Text(strip_control_sequences(entry.display())), no_wrap=True, overflow='ellipsis')
     raise typer.Exit(0)

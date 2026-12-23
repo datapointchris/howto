@@ -30,6 +30,7 @@ from howto.render import console
 from howto.render import error_console
 from howto.render import print_json_rows
 from howto.render import section_heading
+from howto.render import strip_control_sequences
 from howto.shell import CARD_ID
 
 # The one place a card's directory is decided. `load_cards` is the one place its
@@ -94,8 +95,8 @@ def cmd_list(as_json: bool = False) -> int:
     width = max(len(name) for name in cards)
     for name, card in cards.items():
         line = Text('  ')
-        line.append(name.ljust(width), style='green')
-        line.append(f'  {card["title"]}')
+        line.append(strip_control_sequences(name).ljust(width), style='green')
+        line.append(f'  {strip_control_sequences(card["title"])}')
         console.print(line, no_wrap=True, overflow='ellipsis')
     console.print(f'\n  {len(cards)} cards · [cyan]howto cards show <name>[/]')
     return 0
