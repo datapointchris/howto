@@ -50,11 +50,23 @@ LIBRARY_DIR = library_dir()
 SYNC_LOG = cache_dir() / 'library-sync.log'
 SYNC_LOCK = cache_dir() / 'library-sync.lock'
 
-# A pull that moves fewer than this many bytes a second for this many seconds
-# gives up. Without a bound, a pull stalled on a dead route would hold the lock,
-# and nothing would sync again until it ended.
-PULL_LOW_SPEED_BYTES = 1000
-PULL_LOW_SPEED_SECONDS = 60
+# A clone or pull that moves fewer than this many bytes a second for this many
+# seconds gives up. Without a bound, a pull stalled on a dead route would hold
+# the lock, and nothing would sync again until it ended. A first-run clone
+# stalled the same way would hold the command that started it.
+TRANSFER_LOW_SPEED_BYTES = 1000
+TRANSFER_LOW_SPEED_SECONDS = 60
+
+
+def low_speed_bound() -> list[str]:
+    """git's `-c` options that end a transfer stalled below the low-speed bound.
+
+    git aborts the transfer itself, so a clone stopped this way removes the
+    directory it created. A process timeout would kill git instead, and leave
+    a partial `.git` that reads as a finished checkout.
+    """
+    return ['-c', f'http.lowSpeedLimit={TRANSFER_LOW_SPEED_BYTES}', '-c', f'http.lowSpeedTime={TRANSFER_LOW_SPEED_SECONDS}']
+
 
 # Asking what a command does is not asking howto to do anything. A help screen
 # reads no cards, so a pull started for one is work nobody asked for.
@@ -94,7 +106,7 @@ def ensure_cloned() -> bool:
         return False
     error_console.print(Text(f'Fetching the library into {LIBRARY_DIR}…'), soft_wrap=True)
     LIBRARY_DIR.parent.mkdir(parents=True, exist_ok=True)
-    result = git('clone', '--quiet', LIBRARY_REMOTE, str(LIBRARY_DIR))
+    result = git(*low_speed_bound(), 'clone', '--quiet', LIBRARY_REMOTE, str(LIBRARY_DIR))
     if result.returncode != 0:
         error_console.print(Text(f'  could not clone {LIBRARY_REMOTE}:'), soft_wrap=True)
         error_console.print(Text(f'  {(result.stderr or result.stdout).strip().splitlines()[0]}'), soft_wrap=True)
@@ -117,11 +129,13 @@ def pull_argv() -> list[str]:
     return [
         'sh',
         '-c',
-        'git -c http.lowSpeedLimit="$2" -c http.lowSpeedTime="$3" pull --ff-only 2>"$1" && : >"$1"',
+        'log="$1"; shift; "$@" 2>"$log" && : >"$log"',
         'sh',
         str(SYNC_LOG),
-        str(PULL_LOW_SPEED_BYTES),
-        str(PULL_LOW_SPEED_SECONDS),
+        'git',
+        *low_speed_bound(),
+        'pull',
+        '--ff-only',
     ]
 
 

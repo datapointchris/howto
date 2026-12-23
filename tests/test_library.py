@@ -158,10 +158,12 @@ def test_a_preview_or_a_help_screen_does_not_pull():
         ['howto', 'cards', 'show', '-h'],
         ['howto', 'cards'],
         ['howto', '--no-input', 'tools', 'categories'],
+        ['howto', 'shell', 'completion', 'zsh'],
+        ['howto', 'shell', 'widgets', 'zsh'],
     ):
         assert cli.needs_the_library(argv, root) is False, argv
 
-    for argv in (['howto', 'find'], ['howto', 'cards', 'show', 'a-card'], ['howto', 'find', 'cards']):
+    for argv in (['howto', 'find'], ['howto', 'cards', 'show', 'a-card'], ['howto', 'find', 'shell']):
         assert cli.needs_the_library(argv, root) is True, argv
 
 

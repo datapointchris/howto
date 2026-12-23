@@ -181,6 +181,12 @@ def invoked_commands(root: 'click.Command', argv: list[str]) -> list['click.Comm
     return chain
 
 
+# Groups whose commands print what a shell loads as it starts, such as the
+# completion an rc file evaluates. They read no checkout, only its path, and a
+# clone, a pull or a release check run for one would hold up the shell's start.
+READS_NO_LIBRARY = frozenset({'shell'})
+
+
 def needs_the_library(argv: list[str], root: 'click.Command') -> bool:
     """Whether this command line is one where the clone, the pull and the update notice belong.
 
@@ -190,7 +196,9 @@ def needs_the_library(argv: list[str], root: 'click.Command') -> bool:
     if not library.worth_a_pull(argv, hidden_commands(root)):
         return False
     chain = invoked_commands(root, argv)
-    return bool(chain) and not isinstance(chain[-1], TyperGroup)
+    if not chain or chain[0].name in READS_NO_LIBRARY:
+        return False
+    return not isinstance(chain[-1], TyperGroup)
 
 
 def version_callback(asked: bool) -> None:
