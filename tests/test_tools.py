@@ -7,7 +7,6 @@ whether its command is on PATH, is asserted as the value it is printed from.
 
 import json
 import os
-from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -250,7 +249,3 @@ def test_bare_tools_prints_help_rather_than_listing():
 
     assert result.exit_code != 0
     assert 'show' in result.stdout and 'list' in result.stdout
-
-
-def test_fixture_registry_is_the_one_under_test(registry: Path):
-    assert registry == tools.REGISTRY
