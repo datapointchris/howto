@@ -113,7 +113,7 @@ bindkey '^X^D' howto-choose-widget
 The completion completes verbs, and card and Lab ids out of the library, without starting Python on
 Tab. The widget opens the picker and puts the chosen command on your prompt, ready to edit or run.
 `howto-choose-next` does the same at the next prompt and leaves the current line alone. In any
-other shell, `$(howto choose)` prints the pick.
+other shell, `howto choose` prints the pick, and `$(howto choose)` runs it.
 
 ## What it writes
 

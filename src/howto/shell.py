@@ -218,8 +218,9 @@ def shell_widgets_command(ctx: typer.Context, shell: ShellArgument) -> None:
     defines: `bindkey '^X^D' howto-choose-widget`. The chord is yours to pick,
     because howto cannot see what your keymap already holds.
 
-    zsh only, because `print -z` and the ZLE buffer are. Everywhere else the same
-    pick is `$(howto choose)`, which prints the invocation and inserts nothing.
+    zsh only, because `print -z` and the ZLE buffer are. Everywhere else
+    `howto choose` prints the invocation and inserts nothing, and
+    `$(howto choose)` runs it.
 
     Examples:
 
