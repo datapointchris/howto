@@ -1,8 +1,9 @@
 # howto
 
 `howto` answers "how do I do this" at the terminal. It searches a library of reference cards,
-hands-on Labs and a tool registry, together with what your own shell defines: functions, aliases,
-git aliases, forgit shortcuts, tmux keybindings and zsh keys. Pick a row and it shows everything
+hands-on Labs, a tool registry and the tmux keybindings listed in its `tmux-commands` card. It
+searches what your own shell defines along with them: functions, aliases, git aliases, forgit
+shortcuts and zsh keys. Pick a row and it shows everything
 known about that name, from every collection that has it. It is an advanced `tldr` for your own
 setup.
 
