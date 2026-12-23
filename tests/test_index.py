@@ -220,7 +220,9 @@ def test_the_interactive_read_cannot_take_the_terminal(monkeypatch):
 
 
 class Completed:
+    returncode = 0
     stdout = ''
+    stderr = ''
 
 
 def test_card_rows_point_at_the_command_that_renders_them():

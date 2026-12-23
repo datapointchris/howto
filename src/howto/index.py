@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from rich.text import Text
+
 from howto import cards
 from howto import processes
 from howto import tools
@@ -32,6 +34,7 @@ from howto.markdown import first_heading
 from howto.markdown import split_frontmatter
 from howto.paths import library_dir
 from howto.render import console
+from howto.render import error_console
 from howto.tools import load_registry
 
 SHELL_DIR = Path(os.environ.get('HOWTO_SHELL_DIR') or Path.home() / '.local' / 'shell')
@@ -366,10 +369,21 @@ def readable_key(key: str) -> str:
 
 ZSH_DUMP = 'for keymap in {}; do print "#keymap $keymap"; bindkey -M $keymap; done'.format(' '.join(ZSH_KEYMAPS))
 
+# How long one keymap read may take. The interactive read sources the whole zshrc.
+ZSH_TIMEOUT_SECONDS = 10
+
+
+class ZshUnanswered(Exception):
+    """zsh ran but did not report its keymaps. The message says why."""
+
 
 @functools.cache
 def zsh_bindkeys(interactive: bool) -> str:
-    """The keymaps as zsh itself reports them, or '' when it cannot be asked.
+    """The keymaps as zsh itself reports them, or '' when zsh is not installed.
+
+    A zsh that is installed and gives no dump raises `ZshUnanswered`: it ran
+    past its timeout, or it failed. That is a lookup that could not ask, which
+    is a different answer from a zsh that binds nothing.
 
     Interactive is the live shell, with every plugin loaded; `-f` is stock zsh
     with no startup files at all. The pair is what makes the diff possible.
@@ -388,7 +402,13 @@ def zsh_bindkeys(interactive: bool) -> str:
     there is nothing for zsh to take. The dump is identical either way.
     """
     flags = ['-i', '-c'] if interactive else ['-f', '-c']
-    return processes.run(['zsh', *flags, ZSH_DUMP], capture=True, timeout=10, away_from_terminal=True).stdout
+    result = processes.run(['zsh', *flags, ZSH_DUMP], capture=True, timeout=ZSH_TIMEOUT_SECONDS, away_from_terminal=True)
+    if result.returncode == processes.NOT_INSTALLED:
+        return ''
+    if result.returncode != 0 and not result.stdout:
+        said = result.stderr.strip().splitlines()
+        raise ZshUnanswered(said[0] if said else f'zsh {flags[0]} exited {result.returncode}')
+    return result.stdout
 
 
 def parse_bindkeys(text: str) -> dict[tuple[str, str], str]:
@@ -451,10 +471,16 @@ def index_zsh_keys() -> list[Entry]:
     A widget you wrote yourself gets its description from the function lens, so
     the annotation above the function is still the only place it is written down.
     """
-    live = parse_bindkeys(zsh_bindkeys(interactive=True))
+    try:
+        live = parse_bindkeys(zsh_bindkeys(interactive=True))
+        stock = parse_bindkeys(zsh_bindkeys(interactive=False)) if live else {}
+    except ZshUnanswered as unanswered:
+        # stderr, so a `--json` read still parses, and the empty collection
+        # is not mistaken for a zsh that binds nothing.
+        error_console.print(Text(f'The zsh keys are not indexed: {unanswered}'), soft_wrap=True)
+        return []
     if not live:
         return []
-    stock = parse_bindkeys(zsh_bindkeys(interactive=False))
     reachable = active_keymaps(live)
     described = {entry.name: entry.description for entry in index_functions()}
     entries = []
