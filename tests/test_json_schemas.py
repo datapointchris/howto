@@ -35,7 +35,6 @@ def fixture_library(monkeypatch):
     """The fixture library, with the index cut to the collections it holds rather than this box's shell."""
     monkeypatch.setattr(tools, 'REGISTRY', FIXTURES / 'labs-registry.yml')
     monkeypatch.setattr(cards, 'CARDS_DIR', FIXTURES / 'cards')
-    monkeypatch.setattr(index, 'CARDS_DIR', FIXTURES / 'cards')
     monkeypatch.setattr(labs, 'LABS_DIR', FIXTURES / 'labs')
     monkeypatch.setattr(index, 'LENSES', {source: index.LENSES[source] for source in ('tool', 'card')})
 

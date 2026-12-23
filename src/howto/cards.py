@@ -24,6 +24,7 @@ from howto.markdown import first_heading
 from howto.markdown import render_body
 from howto.markdown import slugify
 from howto.markdown import split_frontmatter
+from howto.paths import CARDS_SUBDIR
 from howto.paths import library_dir
 from howto.render import console
 from howto.render import error_console
@@ -31,7 +32,9 @@ from howto.render import print_json_rows
 from howto.render import section_heading
 from howto.shell import CARD_ID
 
-CARDS_DIR = library_dir() / 'cards'
+# The one place a card's directory is decided. `load_cards` is the one place its
+# id, title and tags are, and every other module reads them from there.
+CARDS_DIR = library_dir() / CARDS_SUBDIR
 
 TEMPLATE = """\
 ---

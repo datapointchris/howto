@@ -34,6 +34,8 @@ from typing import Annotated
 import typer
 from rich.text import Text
 
+from howto import cards
+from howto import labs
 from howto import processes
 from howto.editor import open_in_editor
 from howto.paths import cache_dir
@@ -44,9 +46,6 @@ from howto.render import error_console
 from howto.shell import CARD_OR_LAB_ID
 
 LIBRARY_DIR = library_dir()
-
-# The subdirectories `edit` looks in, in the order it looks.
-EDITABLE = ('cards', 'labs')
 
 SYNC_LOG = cache_dir() / 'library-sync.log'
 SYNC_LOCK = cache_dir() / 'library-sync.lock'
@@ -275,10 +274,11 @@ def cmd_path() -> int:
 
 
 def cmd_edit(what: str) -> int:
-    for subdir in EDITABLE:
-        candidate = LIBRARY_DIR / subdir / f'{what.removesuffix(".md")}.md'
-        if candidate.exists():
-            open_in_editor(candidate)
+    """Open a card, or else a Lab, by its id, as the collection that owns each one resolves it."""
+    item_id = what.removesuffix('.md')
+    for collection in (cards.load_cards(), labs.load_labs()):
+        if item_id in collection:
+            open_in_editor(collection[item_id]['path'])
             return 0
     error_console.print(Text(f'No card or Lab named {what!r} under {LIBRARY_DIR}.'))
     hint = Text('See every id with ')

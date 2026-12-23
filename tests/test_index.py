@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from howto import cards
 from howto import index
 from howto import tools
 
@@ -92,7 +93,7 @@ def collections(tmp_path, monkeypatch):
     registry = tmp_path / 'registry.yml'
     registry.write_text(REGISTRY_YAML)
     monkeypatch.setattr(tools, 'REGISTRY', registry)
-    monkeypatch.setattr(index, 'CARDS_DIR', FIXTURE_DIR / 'cards')
+    monkeypatch.setattr(cards, 'CARDS_DIR', FIXTURE_DIR / 'cards')
     monkeypatch.setattr(index, 'FORGIT_PLUGIN', tmp_path / 'no-forgit')
     monkeypatch.setattr(index, 'SHELL_DIR', tmp_path / 'shell')
     (tmp_path / 'shell').mkdir()

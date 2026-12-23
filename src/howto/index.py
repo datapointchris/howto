@@ -30,15 +30,11 @@ from rich.text import Text
 from howto import cards
 from howto import processes
 from howto import tools
-from howto.markdown import first_heading
-from howto.markdown import split_frontmatter
-from howto.paths import library_dir
 from howto.render import console
 from howto.render import error_console
 from howto.tools import load_registry
 
 SHELL_DIR = Path(os.environ.get('HOWTO_SHELL_DIR') or Path.home() / '.local' / 'shell')
-CARDS_DIR = library_dir() / 'cards'
 FORGIT_PLUGIN = Path(os.environ.get('FORGIT_PLUGIN') or Path.home() / '.config' / 'zsh' / 'plugins' / 'forgit' / 'forgit.plugin.zsh')
 
 # The card that owns the tmux keybindings, so the in-tmux popup and this index
@@ -123,21 +119,17 @@ def index_tools() -> list[Entry]:
 
 
 def index_cards() -> list[Entry]:
-    if not CARDS_DIR.exists():
-        return []
-    entries = []
-    for path in sorted(CARDS_DIR.glob('*.md')):
-        meta, body = split_frontmatter(path.read_text())
-        entries.append(
-            Entry(
-                source='card',
-                name=path.stem,
-                invocation=f'howto cards show {path.stem}',
-                description=first_heading(body) or path.stem,
-                tags=tuple(meta.get('tags') or ()),
-            )
+    """One row per card, read from `cards.load_cards`, which owns a card's id, title and tags."""
+    return [
+        Entry(
+            source='card',
+            name=card_id,
+            invocation=f'howto cards show {card_id}',
+            description=card['title'],
+            tags=tuple(card['tags']),
         )
-    return entries
+        for card_id, card in cards.load_cards().items()
+    ]
 
 
 def index_functions() -> list[Entry]:
@@ -269,7 +261,7 @@ def index_tmux_keys() -> list[Entry]:
     (`prefix + \\|`) would otherwise split as a column boundary, so it is swapped
     out before the split and back afterwards.
     """
-    card = CARDS_DIR / f'{TMUX_CARD}.md'
+    card = cards.CARDS_DIR / f'{TMUX_CARD}.md'
     if not card.exists():
         return []
     entries = []

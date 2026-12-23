@@ -19,6 +19,11 @@ from typing import Any
 
 LIBRARY_DIR_ENV = 'HOWTO_LIBRARY_DIR'
 
+# The subdirectory of the library each markdown collection lives in. The
+# collection's module and the shell completion both read these names.
+CARDS_SUBDIR = 'cards'
+LABS_SUBDIR = 'labs'
+
 
 def xdg_config_home() -> Path:
     """`$XDG_CONFIG_HOME`, or its spec default when unset or empty."""

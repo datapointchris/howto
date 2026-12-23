@@ -25,6 +25,8 @@ from typing import Annotated
 import typer
 from typer.core import TyperGroup
 
+from howto.paths import CARDS_SUBDIR
+from howto.paths import LABS_SUBDIR
 from howto.paths import library_dir
 
 if TYPE_CHECKING:
@@ -52,9 +54,9 @@ CARD_OR_LAB_ID = 'CARD|LAB'
 SHELL_NAME = 'SHELL'
 
 ARGUMENT_COMPLETERS = {
-    CARD_ID: '_howto_ids cards card',
-    LAB_ID: '_howto_ids labs Lab',
-    CARD_OR_LAB_ID: '_howto_ids cards card; _howto_ids labs Lab',
+    CARD_ID: f'_howto_ids {CARDS_SUBDIR} card',
+    LAB_ID: f'_howto_ids {LABS_SUBDIR} Lab',
+    CARD_OR_LAB_ID: f'_howto_ids {CARDS_SUBDIR} card; _howto_ids {LABS_SUBDIR} Lab',
     SHELL_NAME: f'_values shell {" ".join(SHELLS)}',
 }
 

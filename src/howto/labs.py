@@ -28,6 +28,7 @@ from howto.markdown import first_heading
 from howto.markdown import render_body
 from howto.markdown import slugify
 from howto.markdown import split_frontmatter
+from howto.paths import LABS_SUBDIR
 from howto.paths import library_dir
 from howto.render import can_prompt
 from howto.render import console
@@ -35,7 +36,7 @@ from howto.render import error_console
 from howto.render import print_json_rows
 from howto.shell import LAB_ID
 
-LABS_DIR = library_dir() / 'labs'
+LABS_DIR = library_dir() / LABS_SUBDIR
 
 # A flashcard session stays short — the research says a few minutes / <=5 new/day
 # beats long cramming — so a session samples at most this many cards.
@@ -180,10 +181,10 @@ def cmd_new(name: str) -> int:
 
 
 def cmd_edit(lab_id: str) -> int:
-    path = LABS_DIR / f'{lab_id}.md'
-    if not path.exists():
+    labs = load_labs()
+    if lab_id not in labs:
         return unknown_lab(lab_id)
-    open_in_editor(path)
+    open_in_editor(labs[lab_id]['path'])
     return 0
 
 
