@@ -24,7 +24,7 @@ requires-python = ">=3.13"
 # Console directly and a reader should not have to check typer's pins to learn
 # that. The [typer] extra is the ready-made `howto update`.
 dependencies = [
-    "typer>=0.15.0",
+    "typer>=0.16.0",
     "rich>=13.0.0",
     "pyyaml",
     "pyselfupdate[typer]>=0.5.5",

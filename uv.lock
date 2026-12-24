@@ -261,7 +261,7 @@ requires-dist = [
     { name = "pyselfupdate", extras = ["typer"], specifier = ">=0.5.5" },
     { name = "pyyaml" },
     { name = "rich", specifier = ">=13.0.0" },
-    { name = "typer", specifier = ">=0.15.0" },
+    { name = "typer", specifier = ">=0.16.0" },
 ]
 
 [package.metadata.requires-dev]
