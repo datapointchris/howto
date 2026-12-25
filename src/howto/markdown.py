@@ -17,6 +17,7 @@ from howto.render import strip_control_sequences
 # libyaml's loader where PyYAML was built with it, as its wheels are. It parses
 # several times faster than the pure-Python one, and every card's frontmatter
 # goes through it.
+SafeLoader: type[yaml.CSafeLoader | yaml.SafeLoader]
 try:
     from yaml import CSafeLoader as SafeLoader
 except ImportError:

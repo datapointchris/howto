@@ -23,8 +23,10 @@ from howto import tools
 from howto.render import set_no_input
 
 if TYPE_CHECKING:
-    import click
     import pyselfupdate
+
+    # typer vendors click, and exports no public name for the Command its get_command returns.
+    from typer._click import Command
 
 TAGLINE = 'How do I do this: reference cards, Labs, a tool registry, and your shell, searched as one.'
 
@@ -151,7 +153,7 @@ app.add_typer(library.app, name='library')
 app.add_typer(shell.app, name='shell')
 
 
-def hidden_commands(command: 'click.Command') -> frozenset[str]:
+def hidden_commands(command: 'Command') -> frozenset[str]:
     """The name of every command registered hidden, at any depth of the tree.
 
     A hidden command is one another program drives, such as the fzf preview,
@@ -167,9 +169,9 @@ def hidden_commands(command: 'click.Command') -> frozenset[str]:
     return frozenset(names)
 
 
-def invoked_commands(root: 'click.Command', argv: list[str]) -> list['click.Command']:
+def invoked_commands(root: 'Command', argv: list[str]) -> list['Command']:
     """The commands a command line names, from the root down, read from its words that are not options."""
-    chain: list[click.Command] = []
+    chain: list[Command] = []
     command = root
     for word in argv[1:]:
         if word.startswith('-'):
@@ -187,7 +189,7 @@ def invoked_commands(root: 'click.Command', argv: list[str]) -> list['click.Comm
 READS_NO_LIBRARY = frozenset({'shell'})
 
 
-def needs_the_library(argv: list[str], root: 'click.Command') -> bool:
+def needs_the_library(argv: list[str], root: 'Command') -> bool:
     """Whether this command line is one where the clone, the pull and the update notice belong.
 
     Every group prints its help when it is named with no command under it, as

@@ -64,6 +64,7 @@ BRIEF_EXAMPLES = 1
 # libyaml's loader where PyYAML was built with it, as its wheels are. It parses
 # several times faster than the pure-Python one, and every command reads the
 # registry.
+SafeLoader: type[yaml.CSafeLoader | yaml.SafeLoader]
 try:
     from yaml import CSafeLoader as SafeLoader
 except ImportError:

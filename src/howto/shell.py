@@ -30,7 +30,8 @@ from howto.paths import LABS_SUBDIR
 from howto.paths import library_dir
 
 if TYPE_CHECKING:
-    import click
+    # typer vendors click, and exports no public name for the Command its get_command returns.
+    from typer._click import Command
 
 SHELL_HELP = """The blocks your shell loads from howto.
 
@@ -69,25 +70,25 @@ def zsh_word(text: str) -> str:
     return "'" + text.replace("'", "'\\''") + "'"
 
 
-def visible_commands(command: 'click.Command') -> list[tuple[str, 'click.Command']]:
+def visible_commands(command: 'Command') -> list[tuple[str, 'Command']]:
     """The subcommands a person types, in registration order. Empty for a leaf."""
     if not isinstance(command, TyperGroup):
         return []
     return [(name, child) for name, child in command.commands.items() if not child.hidden]
 
 
-def described(commands: list[tuple[str, 'click.Command']]) -> str:
+def described(commands: list[tuple[str, 'Command']]) -> str:
     """`'name:short help'` words for `_describe`, one per command."""
     return ' '.join(zsh_word(f'{name}:{child.get_short_help_str(SHORT_HELP_WIDTH)}') for name, child in commands)
 
 
-def argument_completer(command: 'click.Command') -> str:
+def argument_completer(command: 'Command') -> str:
     """The completer for a command's first argument, or '' when it declares none."""
     arguments = [param for param in command.params if param.param_type_name == 'argument']
     return ARGUMENT_COMPLETERS.get(arguments[0].metavar or '', '') if arguments else ''
 
 
-def zsh_completion(root: 'click.Command') -> str:
+def zsh_completion(root: 'Command') -> str:
     """Completion for the command tree under `root`, and for card and Lab ids out of the library.
 
     The first line is `#compdef`, so it autoloads from `fpath`. The `funcstack`
@@ -194,7 +195,7 @@ howto-choose-next() {
 """
 
 
-GENERATORS: dict[str, dict[str, Callable[['click.Command'], str]]] = {
+GENERATORS: dict[str, dict[str, Callable[['Command'], str]]] = {
     'zsh': {'completion': zsh_completion, 'widgets': lambda root: zsh_widgets()},
 }
 
