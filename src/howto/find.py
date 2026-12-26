@@ -37,9 +37,20 @@ from howto.render import strip_control_sequences
 
 FZF_FAILED = 2
 
+# The fields of one picker line, in order. `index_lines` writes them,
+# `fzf_position` numbers them for fzf's options, and `parse_row` reads a pick
+# back by name, so this tuple alone sets the order.
+ROW_FIELDS = ('display', 'source', 'name', 'invocation', 'command', 'description')
+
+
+def fzf_position(field: str) -> int:
+    """Where fzf finds one field of a picker line. fzf counts fields from 1."""
+    return ROW_FIELDS.index(field) + 1
+
+
 FZF_COMMON = [
     '--delimiter=\t',
-    '--with-nth=1',
+    f'--with-nth={fzf_position("display")}',
     '--tiebreak=begin,length',
     '--no-hscroll',
     '--preview-window=right:62%',
@@ -47,7 +58,7 @@ FZF_COMMON = [
 
 # What fzf runs per highlighted row, given the row's collection, name, command
 # and description. The last two are what a zsh row's card is drawn from.
-PREVIEW = 'howto __preview {2} {3} {5} {6}'
+PREVIEW = 'howto __preview ' + ' '.join(f'{{{fzf_position(field)}}}' for field in ('source', 'name', 'command', 'description'))
 
 # The header is the only thing on screen naming which picker you are in, so it
 # is named here rather than quoted at the call site — two commands share one
@@ -92,10 +103,10 @@ def index_picker(query: str, header: str) -> list[str]:
 
 
 def index_lines(entries: list[index.Entry]) -> list[str]:
-    """`display <TAB> source <TAB> name <TAB> invocation <TAB> command <TAB> description` — field one is shown and searched.
+    """Each entry's `ROW_FIELDS`, tab-separated. Only the display is shown and searched.
 
     The invocation rides along rather than being looked up again after the pick.
-    `--with-nth=1` means fzf neither displays nor matches it, and re-resolving a
+    `--with-nth` means fzf neither displays nor matches it, and re-resolving a
     name through a second `build_index()` is a second answer that can disagree
     with the row the human actually pointed at.
 
@@ -103,10 +114,22 @@ def index_lines(entries: list[index.Entry]) -> list[str]:
     draws its card from them rather than asking zsh for its keymaps again on
     every highlighted row.
     """
-    return [
-        f'{strip_control_sequences(entry.display())}\t{entry.source}\t{entry.name}\t{entry.invocation}\t{entry.command}\t{entry.description}'
-        for entry in entries
-    ]
+    return ['\t'.join(row_field(entry, field) for field in ROW_FIELDS) for entry in entries]
+
+
+def row_field(entry: index.Entry, field: str) -> str:
+    """One field of an entry's picker line, the display cleared of terminal control sequences.
+
+    A tab inside a value becomes a space, because a tab ends the field and would
+    move every later field one place along.
+    """
+    value = strip_control_sequences(entry.display()) if field == 'display' else str(getattr(entry, field))
+    return value.replace('\t', ' ')
+
+
+def parse_row(line: str) -> dict[str, str]:
+    """A picked line's fields, keyed by their names in `ROW_FIELDS`."""
+    return dict(zip(ROW_FIELDS, line.split('\t'), strict=True))
 
 
 def explain_empty_index() -> int:
@@ -126,7 +149,7 @@ def cmd_find(term: str, sources: list[str] | None) -> int:
     # The rows the picker was built from are every collection's when no
     # `--source` narrowed them, and then the composite reads them rather than
     # building them again. A narrowed pick still opens every collection's view.
-    return cmd_show(selected.split('\t')[2], None if sources else entries)
+    return cmd_show(parse_row(selected)['name'], None if sources else entries)
 
 
 def cmd_choose(term: str, sources: list[str] | None) -> int:
@@ -146,7 +169,7 @@ def cmd_choose(term: str, sources: list[str] | None) -> int:
         return 1
     if not selected:
         return 0
-    print(selected.split('\t')[3])
+    print(parse_row(selected)['invocation'])
     return 0
 
 

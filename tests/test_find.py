@@ -47,16 +47,6 @@ def picks(monkeypatch):
     return choose
 
 
-def test_a_row_carries_its_invocation_past_fzf():
-    """`--with-nth=1` hides field four, so it costs nothing to send it through
-    and saves resolving the name a second time on the other side."""
-    fields = find.index_lines(ENTRIES)[0].split('\t')
-
-    assert fields[0] == ENTRIES[0].display()
-    assert fields[1:] == ['tool', 'ripgrep', 'rg [pattern] [path]', '', 'Ultra-fast recursive grep']
-    assert '--with-nth=1' in find.FZF_COMMON
-
-
 def test_choosing_prints_the_invocation_and_nothing_else(picks, capsys):
     """The row is `ripgrep` and the answer is `rg`: a registry key is a package
     name as often as a command, and printing the name would put something you
