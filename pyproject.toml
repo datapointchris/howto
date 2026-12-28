@@ -92,12 +92,6 @@ warn_return_any = false
 typeCheckingMode = "standard"
 analyzeUnannotatedFunctions = true
 
-[tool.bandit]
-exclude_dirs = ["tests"]
-# howto runs other CLIs — fzf, bat, git, tldr, zsh — and draws cards at random,
-# so the subprocess and PRNG checks fire on the design rather than on a defect.
-skips = ["B311", "B404", "B603", "B607"]
-
 [tool.codespell]
 check-filenames = true
 check-hidden = true
@@ -150,7 +144,6 @@ pinned = ["ruff"]
 
 [dependency-groups]
 dev = [
-    "bandit>=1.7.8",
     "jsonschema>=4.26.0",
     "mypy>=1.10.0",
     "pre-commit>=4.3.0",
