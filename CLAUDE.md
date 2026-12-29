@@ -56,7 +56,7 @@ renders a card. A second renderer for the same shape is a second thing to keep i
 
 ## Every program howto starts goes through `howto.processes`
 
-howto runs fzf, bat, tldr, git, zsh and `$EDITOR`. `processes.run` starts each one and waits.
+howto runs fzf, bat, tldr, git, zsh and the editor from `editor.editor_command`. `processes.run` starts each one and waits.
 `processes.detach` starts the background pull and never waits. A program that is not installed
 answers with exit 127 and one that runs past its timeout with 124, so no caller catches its own
 exceptions. Both pickers, `find`/`choose` and `labs choose`, go through `find.run_fzf`, which

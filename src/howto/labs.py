@@ -350,7 +350,7 @@ def flash_command(
 
 @app.command('new')
 def new_command(name: Annotated[list[str], typer.Argument(help='The new Lab name.')]) -> None:
-    """Scaffold a new Lab and open it in $EDITOR.
+    """Scaffold a new Lab and open it in your editor: $VISUAL, then $EDITOR, then vi.
 
     Examples:
 
@@ -363,7 +363,7 @@ def new_command(name: Annotated[list[str], typer.Argument(help='The new Lab name
 
 @app.command('edit')
 def edit_command(lab_id: Annotated[str, typer.Argument(help='The Lab to edit.', metavar=LAB_ID)]) -> None:
-    """Edit an existing Lab in $EDITOR.
+    """Edit an existing Lab in your editor: $VISUAL, then $EDITOR, then vi.
 
     Examples:
 

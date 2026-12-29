@@ -310,7 +310,7 @@ Examples:
 ```text
 howto library status           where it is, and anything uncommitted
 howto library sync             pull the latest cards, Labs and registry now
-howto library edit git-rebase  open a card or Lab in $EDITOR by its id
+howto library edit git-rebase  open a card or Lab in your editor by its id
 cd "$(howto library path)"     go to the checkout to commit what you wrote
 ```
 """
@@ -361,7 +361,7 @@ def path_command() -> None:
 def edit_command(
     what: Annotated[str, typer.Argument(help='A card or Lab id.', metavar=CARD_OR_LAB_ID)],
 ) -> None:
-    """Open a card or Lab in $EDITOR, wherever it lives.
+    """Open a card or Lab in your editor, wherever it lives: $VISUAL, then $EDITOR, then vi.
 
     Examples:
 

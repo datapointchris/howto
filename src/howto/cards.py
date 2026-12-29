@@ -161,7 +161,7 @@ Examples:
 howto cards list               every card id and what it covers
 howto cards show git-rebase    one card, rendered in the terminal
 howto cards random             a card you did not go looking for
-howto cards new git worktrees  start a card and open it in $EDITOR
+howto cards new git worktrees  start a card and open it in your editor
 ```
 """
 
@@ -199,7 +199,7 @@ def show_command(card_id: Annotated[str, typer.Argument(help='The card to render
 
 @app.command('new')
 def new_command(name: Annotated[list[str], typer.Argument(help='The new card name.')]) -> None:
-    """Create a card in the library and open it in $EDITOR.
+    """Create a card in the library and open it in your editor: $VISUAL, then $EDITOR, then vi.
 
     Examples:
 

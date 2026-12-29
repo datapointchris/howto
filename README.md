@@ -74,7 +74,9 @@ The library holds three directories:
 Search reads a card's filename, its first `# ` heading and its front-matter `tags`, never its body.
 
 `howto cards new <name>` and `howto labs new <name>` write a file from a template and open it in
-`$EDITOR`. `howto library edit <id>` opens an existing one. They write into the checkout howto
+your editor. `howto library edit <id>` opens an existing one. The editor is `$VISUAL`, then
+`$EDITOR`, then `vi`. A blank variable is skipped. The value is split on whitespace, so
+`EDITOR="code --wait"` works, and it never runs through a shell. They write into the checkout howto
 reads, so a new card is searchable at once. Commit and push it with git as usual. The background
 pull is fast-forward only, so it never merges into, or overwrites, a card you are still writing.
 

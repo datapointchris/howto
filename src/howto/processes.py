@@ -1,7 +1,7 @@
 """Every program howto starts, started here.
 
 howto hands work to other programs: fzf picks, bat and tldr render, git reads
-and pulls the library, zsh reports its keymaps, and `$EDITOR` edits. Each of
+and pulls the library, zsh reports its keymaps, and the editor edits. Each of
 them goes through `run`, or through `detach` when nothing waits on it, so a
 missing program, a timeout or a new way to start one is handled in one place.
 
