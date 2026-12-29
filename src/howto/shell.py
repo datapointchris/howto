@@ -239,5 +239,12 @@ def completion_command(ctx: typer.Context, shell: ShellArgument) -> None:
 
     Write it to a directory on your `fpath` as `_howto` before `compinit` runs,
     or source it after: `eval "$(howto shell completion zsh)"`.
+
+    Examples:
+
+    ```text
+    howto shell completion zsh > "${fpath[1]}/_howto"  before compinit
+    eval "$(howto shell completion zsh)"               after compinit
+    ```
     """
     raise typer.Exit(emit(shell, 'completion', ctx))
